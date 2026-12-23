@@ -22,7 +22,7 @@ public class Find_focused_slices implements PlugInFilter, Measurements {
     ImagePlus imp;
     boolean abort = false;
     double percent, vThr;
-    boolean consecutive, verbose, edge, log ;
+    boolean consecutive, verbose, edge, log, tableOnly;
     ResultsTable rt;
 
     public int setup(String arg, ImagePlus imp) {
@@ -79,6 +79,10 @@ public class Find_focused_slices implements PlugInFilter, Measurements {
             }
 
         }
+        if (fS == 0) {
+            IJ.error("Find focused slices", "No slice has any contrast, so there is no best slice.");
+            return;
+        }
         if (vMax < vThr) {
             IJ.error("All slices are below the variance threshold value");
             return;
@@ -101,6 +105,7 @@ public class Find_focused_slices implements PlugInFilter, Measurements {
                     label = "Z";
                 }
                 stack2.addSlice(label + "_" + slice, ip,0);
+                nn++;            // the slices after the best one follow behind these
                 if (verbose) {
                     IJ.log("" + slice);
                 }
@@ -147,6 +152,9 @@ public class Find_focused_slices implements PlugInFilter, Measurements {
 			rt.show("Find_Focus");
 		}
 		
+        if (tableOnly) {
+            return;
+        }
         ImagePlus focusstack = imp.createImagePlus();
         focusstack.setStack("Focused slices of " + name + "_" + percent + "%", stack2);
         focusstack.setCalibration(imp.getCalibration());
@@ -157,30 +165,27 @@ public class Find_focused_slices implements PlugInFilter, Measurements {
 
     }
 
+    /** Normalised variance of the pixels in the ROI, or of the whole slice without one. Colour images: of the brightness. */
     double calVar(ImageProcessor ip) {
 
-        double variance = 0;
-        int W = ip.getWidth();
-        int H = ip.getHeight();
-
         Rectangle r = ip.getRoi();
-        if (r == null) {
-            r.x = 0;
-            r.y = 0;
-            r.height = H;
-            r.width = W;
-        }
+        ImageProcessor mask = ip.getMask();
         ImageProcessor edged = ip.duplicate();
         if (edge) edged.findEdges();
+        edged.setRoi(r);
+        edged.setMask(mask);
         double mean = ImageStatistics.getStatistics(edged, MEAN, null).mean;
+        boolean rgb = edged instanceof ColorProcessor;
         double a = 0;
+        int n = 0;
         for (int y = r.y; y < (r.y + r.height); y++) {
             for (int x = r.x; x < (r.x + r.width); x++) {
-                a += Math.pow(edged.getPixel(x, y) - mean, 2);
+                if (mask != null && mask.get(x - r.x, y - r.y) == 0) continue;
+                a += Math.pow((rgb ? edged.getPixelValue(x, y) : edged.getf(x, y)) - mean, 2);
+                n++;
             }
         }
-        variance = (1 / (W * H * mean)) * a;
-        return variance;
+        return (1 / (n * mean)) * a;
 
     }
 
@@ -193,6 +198,7 @@ public class Find_focused_slices implements PlugInFilter, Measurements {
         gd.addCheckbox("Select_only consecutive slices?", true);
         gd.addCheckbox("verbose mode?", true);
         gd.addCheckbox("Log using result windows", true);
+        gd.addCheckbox("Table_only (no image of the focused slices)", false);
         gd.showDialog();
         if (gd.wasCanceled()) {
             return false;
@@ -204,6 +210,8 @@ public class Find_focused_slices implements PlugInFilter, Measurements {
         consecutive = gd.getNextBoolean();
         verbose = gd.getNextBoolean();
         log = gd.getNextBoolean();
+        tableOnly = gd.getNextBoolean();
+        if (tableOnly) log = true;
 
         return true;
 

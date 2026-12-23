@@ -38,6 +38,12 @@
 - **PIV, batch mode:** macros with `postprocessing=None` or `postprocessing=NMT` ran the dynamic mean test instead.
   The chosen method is now used.
 
+- **Find focused slices:** the selected slices are now in their original order. Slices before the best one used to end up
+  at the end, in version 1 for example 4 5 6 1 2 3.
+- **Find focused slices, 32-bit and colour images:** the variance was calculated from the wrong numbers. With a ROI, only
+  the pixels inside it count now. 8-bit and 16-bit values without a ROI are unchanged. A stack without any contrast
+  gives a message instead of an error.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
