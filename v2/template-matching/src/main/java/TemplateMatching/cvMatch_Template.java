@@ -77,6 +77,14 @@ public class cvMatch_Template implements PlugIn {
             IJ.error("Images need to have the same type (bit depth)");
             return;
         }
+        if (img1.getBitDepth() == 24) {
+            IJ.error("Template Matching", "Colour images are not supported.\nConvert the image and the template to 8-bit, 16-bit or 32-bit first.");
+            return;
+        }
+        if (img2.getWidth() > img1.getWidth() || img2.getHeight() > img1.getHeight()) {
+            IJ.error("Template Matching", "The template must not be larger than the image.");
+            return;
+        }
         /*
          ** start matching
          */
@@ -108,7 +116,7 @@ public class cvMatch_Template implements PlugIn {
             img1.setOverlay(ol);
 
             if (log) {
-                IJ.log("Best match found at= " + xpoints[0] + "," + ypoints[0]);
+                IJ.log(npoints > 0 ? "Best match found at= " + xpoints[0] + "," + ypoints[0] : "No match above the threshold");
             }
         } else {
             if (method == 0 || method == 1) {
@@ -220,7 +228,7 @@ public class cvMatch_Template implements PlugIn {
 
     public static int[] findMax(ImageProcessor ip, int sW) {
         int[] coord = new int[2];
-        float max = ip.getPixel(0, 0);
+        float max = Float.NEGATIVE_INFINITY;
         int sWh, sWw;
 
         if (sW == 0) {
@@ -233,8 +241,8 @@ public class cvMatch_Template implements PlugIn {
 
         for (int j = (ip.getHeight() - sWh) / 2; j < (ip.getHeight() + sWh) / 2; j++) {
             for (int i = (ip.getWidth() - sWw) / 2; i < (ip.getWidth() + sWw) / 2; i++) {
-                if (ip.getPixel(i, j) > max) {
-                    max = ip.getPixel(i, j);
+                if (ip.getf(i, j) > max) {
+                    max = ip.getf(i, j);
                     coord[0] = i;
                     coord[1] = j;
                 }
@@ -245,7 +253,7 @@ public class cvMatch_Template implements PlugIn {
 
     public static int[] findMin(ImageProcessor ip, int sW) {
         int[] coord = new int[2];
-        float min = ip.getPixel(0, 0);
+        float min = Float.POSITIVE_INFINITY;
         int sWh, sWw;
 
         if (sW == 0) {
@@ -258,8 +266,8 @@ public class cvMatch_Template implements PlugIn {
 
         for (int j = (ip.getHeight() - sWh) / 2; j < (ip.getHeight() + sWh) / 2; j++) {
             for (int i = (ip.getWidth() - sWw) / 2; i < (ip.getWidth() + sWw) / 2; i++) {
-                if (ip.getPixel(i, j) < min) {
-                    min = ip.getPixel(i, j);
+                if (ip.getf(i, j) < min) {
+                    min = ip.getf(i, j);
                     coord[0] = i;
                     coord[1] = j;
                 }

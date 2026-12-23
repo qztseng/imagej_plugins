@@ -56,6 +56,9 @@
 - Align slices also stops on Cancel, works with `show=false`, and accepts `sWindow`, `subPixel` and `itpMethod` in
   macros in any of the documented spellings.
 
+- **Template Matching:** the best match is right even if all scores are negative. Colour images, a template larger than
+  the image, and multiple matching without a result give a message instead of an error.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.

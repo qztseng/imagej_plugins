@@ -87,5 +87,17 @@ if (wanted("align")) {
 	check("align: show=false", true);
 	close("*"); run("Clear Results");
 }
+if (wanted("match")) {
+	texture(160, 140); run("Select None"); run("Subtract...", "value=5"); rename("big"); piece("tpl", 47, 61, 30, 24);	// all pixels negative
+	names = newArray("Square difference", "Normalized square difference", "Cross correlation", "Normalized cross correlation", "Correlation coefficient", "Normalized correlation coefficient");
+	for (m = 0; m < 6; m++) if (m != 2) {
+		run("cvMatch_Template...", "image=big method=[" + names[m] + "] template=tpl output tolerence=0.1 threshold=0");
+		ok = false; if (nResults == 1) if (getResult("X", 0) == 47 && getResult("Y", 0) == 61) ok = true;
+		check("match, negative pixels: " + names[m], ok);
+	}
+	run("cvMatch_Template...", "image=big method=[Normalized correlation coefficient] template=tpl log multiple tolerence=0.1 threshold=2");
+	ok = false; if (indexOf(getInfo("log"), "No match above") >= 0) ok = true; check("match: nothing found, with log", ok);
+	close("*"); run("Clear Results");
+}
 File.append("DONE, " + fails + " failed", report);
 run("Quit");
