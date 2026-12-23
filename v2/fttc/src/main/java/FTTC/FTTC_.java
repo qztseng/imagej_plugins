@@ -538,8 +538,10 @@ public class FTTC_ implements PlugIn {
         if (od.getDirectory() == null || od.getFileName() == null) {
             return false;
         }
-        dir = od.getDirectory();
-        file = od.getFileName();
+        // split again: ImageJ splits a Windows path with both / and \\ in the wrong place
+        java.io.File f = new java.io.File(od.getDirectory() + od.getFileName());
+        dir = f.getParent() + java.io.File.separator;
+        file = f.getName();
 
         return true;
     }
