@@ -1,0 +1,5 @@
+Movie import and export, part of https://github.com/qztseng/imagej_plugins, GNU General Public License v3.0 (see LICENSE).
+
+This jar contains unmodified, renamed copies of classes from JavaCV 1.5.10 by Samuel Audet
+(https://github.com/bytedeco/javacv), licensed under the Apache License 2.0 or the GPL version 2 or later with the
+Classpath exception; used here under the GPL. FFmpeg and JavaCPP are not included; Fiji provides them.

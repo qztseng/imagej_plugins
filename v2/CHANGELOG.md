@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (in development)
+## 2.0.0
 
 ### Changed
 - Template matching and adaptive threshold are now pure Java. OpenCV, JavaCV and JavaCPP are no longer needed.
@@ -84,7 +84,8 @@ These come from the new calculation code. Intended corrections follow in the nex
   16-bit images this can affect real, faint structures.
 
 ### Packaging
-- Each plugin is one jar in `plugins/`. Remove version 1's files first, including `adaptiveThr_.class` and
-  `Find_focused_slices.class`. Menu commands and macro options of version 1 still work.
+- Each plugin is one jar in `plugins/`. Remove version 1's files first, see [Install](README.md#install). Menu commands and
+  macro options of version 1 still work.
+- Each jar contains its version number, the license and, where it applies, a notice about the libraries inside.
 - FTTC: the source now contains the decimal-point fix that version 1's jar already had.
 - `PIV.cvMatchTemplate` and `TemplateMatching.cvMatch_Template.doMatch` remain available to scripts.
