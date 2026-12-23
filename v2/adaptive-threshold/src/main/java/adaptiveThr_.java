@@ -96,9 +96,15 @@ public class adaptiveThr_ implements ExtendedPlugInFilter, DialogListener {
 
         if(gd.wasOKed()){
             ok = true;
-            run(imp.getProcessor());
-            flags |= DONE;
-            return flags;
+            if((flags & DOES_STACKS) != 0){
+                if(pv && imgThr!=null) imgThr.close();
+                runStack(imp);
+            }else if((flags & DONE) == 0){      // DONE: cancelled when asked about the stack
+                run(imp.getProcessor());
+            }else if(imgThr!=null){
+                imgThr.close();
+            }
+            return DONE;
         }else{
             ok = false;
         }
@@ -187,6 +193,35 @@ public class adaptiveThr_ implements ExtendedPlugInFilter, DialogListener {
         pass++;
     }
     
+    /** All slices, in place or as a stack of masks. */
+    private void runStack(ImagePlus imp) {
+
+        ImageStack stack = imp.getStack(), masks = new ImageStack(imp.getWidth(), imp.getHeight());
+        int n = stack.getSize();
+        for (int i = 1; i <= n; i++) {
+            IJ.showProgress(i, n);
+            ImageProcessor ip = stack.getProcessor(i);
+            ip.setMinAndMax(imp.getDisplayRangeMin(), imp.getDisplayRangeMax());      // as for a single slice
+            ByteProcessor mask = AdaptiveThreshold.apply(ip, method, bSize, param1);
+            if (output) masks.addSlice(stack.getSliceLabel(i), mask);
+            else stack.setPixels(mask.getPixels(), i);
+            if (IJ.escapePressed()) {
+                IJ.showStatus("Stopped at slice " + i);
+                break;
+            }
+        }
+        if (output) {
+            ImagePlus m = new ImagePlus("Mask", masks);
+            if (masks.getSize() == n) m.setDimensions(imp.getNChannels(), imp.getNSlices(), imp.getNFrames());
+            m.setCalibration(imp.getCalibration());
+            m.show();
+        } else {
+            imp.setStack(stack);
+            imp.changes = true;
+            imp.updateAndDraw();
+        }
+    }
+
     private ColorModel getCM (String color){
         
         ColorModel cm;

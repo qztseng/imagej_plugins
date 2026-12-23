@@ -28,5 +28,26 @@ if (wanted("focus")) {
 	check("focus: only the pixels in the ROI count", ok);
 	run("Close"); close("*");
 }
+if (wanted("threshold")) {
+	for (o = 0; o < 2; o++) {
+		extra = ""; if (o == 1) extra = " output";
+		newImage("t", "8-bit black", 80, 60, 3);
+		for (s = 1; s <= 3; s++) { setSlice(s); run("Macro...", "code=[v=x+" + 20 * s + "*(((floor(x/5)+floor(y/5))%2))+" + s + "] slice"); }
+		run("Duplicate...", "title=single duplicate");
+		sum = newArray(3);
+		for (s = 1; s <= 3; s++) { selectWindow("single"); setSlice(s); run("Duplicate...", "title=one"); run("adaptiveThr ", "using=Mean from=15 then=0"); getStatistics(n, sum[s - 1]); close("one"); }
+		selectWindow("t"); setSlice(1); run("adaptiveThr ", "using=Mean from=15 then=0" + extra + " stack");
+		if (o == 1) selectWindow("Mask");
+		ok = nSlices == 3;
+		if (ok) for (s = 1; s <= 3; s++) { setSlice(s); getStatistics(n, m, lo, hi); if (m != sum[s - 1] || lo != 0 || hi != 255) ok = false; }
+		check("threshold: all slices" + extra, ok);
+		if (o == 1) { selectWindow("t"); setSlice(1); getStatistics(n, m, lo, hi); ok = false; if (hi < 255) ok = true; check("threshold: input unchanged with a mask", ok); }
+		close("*");
+	}
+	newImage("t", "8-bit ramp", 80, 60, 2); setSlice(1); run("adaptiveThr ", "using=Mean from=15 then=0");
+	setSlice(2); getStatistics(n, m, lo, hi); ok = false; run("Duplicate...", "title=d"); run("8-bit"); getHistogram(v, h, 256); if (h[0] + h[255] < 80 * 60) ok = true;
+	check("threshold: without 'stack' only the current slice", ok);
+	close("*");
+}
 File.append("DONE, " + fails + " failed", report);
 run("Quit");

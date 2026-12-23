@@ -9,6 +9,11 @@
   FFmpeg compresses slightly differently, so file sizes differ, mostly for H.264.
 - The menu entry `Import Movie(ffmpeg` got its missing closing bracket. `File > Import > Movie(ffmpeg)...` is unchanged.
 
+### New options
+- Adaptive threshold processes the whole stack when you answer Yes to the question about it, or with `stack` in a
+  macro. Version 1 asked, but only did the current slice.
+- Find focused slices: `table_only` gives the results table without an image.
+
 ### PIV post-processing
 - One dialog with all settings replaces the "What to do?" menu that had to be applied, accepted or restored step by
   step. The vector plot shows the result while you change a value, marks the replaced vectors and counts them. The
