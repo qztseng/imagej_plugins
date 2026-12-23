@@ -57,6 +57,7 @@ public class Align_slices implements PlugInFilter {
             rect = r.getBounds();
         } else {
             if (!getUserParameters()) {
+                return;
             }
             IJ.setTool("rect");
             new WaitForUserDialog("Align slices", "Select a rectangle region as the landmark\non a reference slice").show();
@@ -115,7 +116,9 @@ public class Align_slices implements PlugInFilter {
             }
         }
         imp.updateAndDraw();
-        rt.show("Results");
+        if (showRT) {
+            rt.show("Results");
+        }
     }
 
     private void alignSlices(int slice) {
@@ -153,6 +156,9 @@ public class Align_slices implements PlugInFilter {
         }
 
         result = cvMatch_Template.doMatch(tar.crop(), ref, method, edge);
+        if (method == 0 || method == 1) {
+            result.multiply(-1);            // square differences: the smallest value is the best match
+        }
         dxdy = findMax(result, 0);
 		
         if (subPixel) {
@@ -166,7 +172,7 @@ public class Align_slices implements PlugInFilter {
                 disX = sArea + sAreaShift[0] - dxdyG[0];
                 disY = sArea + sAreaShift[1] - dxdyG[1];
             }
-            tar.setInterpolationMethod(itpMethod);
+            tar.setInterpolationMethod(itpMethod == 0 ? ImageProcessor.BILINEAR : ImageProcessor.BICUBIC);
         } else {
             if(sArea==0){
                 disX = rect.x - dxdy[0];
@@ -184,58 +190,40 @@ public class Align_slices implements PlugInFilter {
     }
 
     public static int[] findMax(ImageProcessor ip, int sW) {
-        int[] coord = new int[2];
-        float max = ip.getPixel(0, 0);
-        int sWh, sWw;
-
-        if (sW == 0) {
-            sWh = ip.getHeight();
-            sWw = ip.getWidth();
-        } else {
-            sWh = sW;
-            sWw = sW;
-        }
-
-        for (int j = (ip.getHeight() - sWh) / 2; j < (ip.getHeight() + sWh) / 2; j++) {
-            for (int i = (ip.getWidth() - sWw) / 2; i < (ip.getWidth() + sWw) / 2; i++) {
-                if (ip.getPixel(i, j) > max) {
-                    max = ip.getPixel(i, j);
-                    coord[0] = i;
-                    coord[1] = j;
-                }
-            }
-        }
-        return (coord);
+        return cvMatch_Template.findMax(ip, sW);
     }
 
-    private double[] gaussianPeakFit(ImageProcessor ip, int x, int y) {
-        double[] coord = new double[2];
-        // border values
-        if (x == 0
-                || x == ip.getWidth() - 1
-                || y == 0
-                || y == ip.getHeight() - 1) {
-            coord[0] = x;
-            coord[1] = y;
-        } else {
-            coord[0] = x
-                    + (Math.log(ip.getPixel(x - 1, y))
-                    - Math.log(ip.getPixel(x + 1, y)))
-                    / (2 * Math.log(ip.getPixel(x - 1, y))
-                    - 4 * Math.log(ip.getPixel(x, y))
-                    + 2 * Math.log(ip.getPixel(x + 1, y)));
-            coord[1] = y
-                    + (Math.log(ip.getPixel(x, y - 1))
-                    - Math.log(ip.getPixel(x, y + 1)))
-                    / (2 * Math.log(ip.getPixel(x, y - 1))
-                    - 4 * Math.log(ip.getPixel(x, y))
-                    + 2 * Math.log(ip.getPixel(x, y + 1)));
+    /**
+     * Sub-pixel position of the peak at x, y: a Gaussian through the peak and its two neighbours in each direction.
+     * Correlation maps can be negative, where no Gaussian fits: a parabola is used there.
+     */
+    static double[] gaussianPeakFit(ImageProcessor ip, int x, int y) {
+        double[] coord = {x, y};
+        if (x == 0 || x == ip.getWidth() - 1 || y == 0 || y == ip.getHeight() - 1) {
+            return coord;
         }
-        return (coord);
+        coord[0] += peak(ip.getf(x - 1, y), ip.getf(x, y), ip.getf(x + 1, y));
+        coord[1] += peak(ip.getf(x, y - 1), ip.getf(x, y), ip.getf(x, y + 1));
+        return coord;
+    }
+
+    private static double peak(double a, double b, double c) {
+        double d;
+        if (a > 0 && c > 0) {
+            a = Math.log(a);
+            b = Math.log(b);
+            c = Math.log(c);
+        }                                   // else a parabola, which needs no positive values
+        d = (a - c) / (2 * a - 4 * b + 2 * c);
+        return Math.abs(d) <= 0.5 ? d : 0;  // also when it is not a number: flat top
     }
 
     private void getMacroParameters(String str) {
 
+        // recorded macros have lower-case keys, hand-written ones may follow the documentation (sWindow, subPixel, itpMethod)
+        for (String key : new String[]{"sWindow", "subPixel", "itpMethod"}) {
+            str = str.replace(key + "=", key.toLowerCase() + "=");
+        }
         method = Integer.parseInt(Macro.getValue(str, "method", "5"));
         windowSizeX = Integer.parseInt(Macro.getValue(str, "windowsizex", "512"));
         windowSizeY = Integer.parseInt(Macro.getValue(str, "windowsizey", "512"));

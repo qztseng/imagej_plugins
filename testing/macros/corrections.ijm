@@ -49,5 +49,43 @@ if (wanted("threshold")) {
 	check("threshold: without 'stack' only the current slice", ok);
 	close("*");
 }
+function texture(w, h) {		// smooth random pattern, the same every time
+	newImage("big", "32-bit black", w, h, 1); random("seed", 5);
+	for (y = 0; y < h; y++) for (x = 0; x < w; x++) setPixel(x, y, random);
+	run("Gaussian Blur...", "sigma=2"); run("Enhance Contrast...", "saturated=0"); }
+function piece(name, x, y, w, h) { selectWindow("big"); makeRectangle(x, y, w, h); run("Duplicate...", "title=" + name); }
+function column(file, c) {		// one column of a text file
+	l = split(File.openAsString(file), "\n"); r = newArray(l.length);
+	for (i = 0; i < l.length; i++) { t = split(l[i], " "); r[i] = parseFloat(t[c]); }
+	return r; }
+function worst(v, x) { m = 0; for (i = 0; i < v.length; i++) if (!(abs(v[i] - x) <= m)) m = abs(v[i] - x); return m; }
+
+if (wanted("align")) {
+	texture(260, 240);
+	for (b = 0; b < 2; b++) {
+		piece("s1", 20, 20, 200, 200); piece("s2", 13, 25, 200, 200); piece("s3", 24, 18, 200, 200);		// moved by 7,-5 and -4,2
+		bits = "8-bit"; if (b == 1) bits = "16-bit";
+		for (i = 1; i <= 3; i++) { selectWindow("s" + i); setMinAndMax(0.3, 0.7); run(bits); }
+		run("Images to Stack", "name=st title=s use"); selectWindow("st");
+		for (m = 0; m < 6; m++) if (m != 2) {		// plain cross-correlation prefers bright areas, not the best match
+			run("Duplicate...", "title=c duplicate"); run("Clear Results");
+			run("Align slices in stack...", "method=" + m + " windowsizex=70 windowsizey=60 x0=60 y0=65 sWindow=20 subPixel=false itpMethod=0 ref.slice=1 show=true");
+			ok = false; if (nResults == 2) if (getResult("dX", 0) == -7 && getResult("dY", 0) == 5 && getResult("dX", 1) == 4 && getResult("dY", 1) == -2) ok = true;
+			check("align " + bits + ", method " + m, ok); close("c"); selectWindow("st");
+		}
+		close("st");
+	}
+	piece("s1", 20, 20, 200, 200); setMinAndMax(0.3, 0.7); run("16-bit"); run("Duplicate...", "title=s2"); run("Translate...", "x=0.5 y=0 interpolation=Bicubic");
+	run("Images to Stack", "name=st title=s use");
+	for (k = 0; k < 2; k++) {
+		selectWindow("st"); run("Duplicate...", "title=c duplicate"); run("Clear Results"); setSlice(2); v = getPixel(100, 100);
+		run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=true itpmethod=" + k + " ref.slice=1 show=true");
+		setSlice(2); ok = false; if (near(getResult("dX", 0), -0.5, 0.06) && getPixel(100, 100) != v) ok = true;
+		check("align: half a pixel, interpolation " + k, ok); close("c");
+	}
+	selectWindow("st"); run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=false itpmethod=0 ref.slice=1 show=false");
+	check("align: show=false", true);
+	close("*"); run("Clear Results");
+}
 File.append("DONE, " + fails + " failed", report);
 run("Quit");

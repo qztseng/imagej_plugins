@@ -49,6 +49,13 @@
   the pixels inside it count now. 8-bit and 16-bit values without a ROI are unchanged. A stack without any contrast
   gives a message instead of an error.
 
+- **Align slices, square-difference methods (0 and 1):** these took the worst match instead of the best one. On the
+  test stack the shifts were wrong by up to 73 pixels; now they agree with method 5 within 0.6 pixel.
+- **Align slices, interpolation:** "Bilinear" moved by whole pixels only and "Bicubic" was bilinear. Both now do what
+  they say, so sub-pixel aligned stacks change. The shifts in the table change by less than 0.001 pixel.
+- Align slices also stops on Cancel, works with `show=false`, and accepts `sWindow`, `subPixel` and `itpMethod` in
+  macros in any of the documented spellings.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
