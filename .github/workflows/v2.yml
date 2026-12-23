@@ -30,7 +30,7 @@ jobs:
     needs: build
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +75,8 @@ jobs:
       - name: Corrections and PIV post-processing from macros
         if: always()
         run: |
-          export PLUGIN_JARS=$(ls "$PWD"/jars/*.jar | tr '\n' ' ') LIMIT=240; rc=0; F=$(ls -d "$PWD"/pristine/Fiji*)
+          # Fiji stable on Apple Silicon waits seconds for every new window, so the limit is generous
+          export PLUGIN_JARS=$(ls "$PWD"/jars/*.jar | tr '\n' ' ') LIMIT=480; rc=0; F=$(ls -d "$PWD"/pristine/Fiji*)
           for t in corrections piv-postprocess; do testing/macros/run-in-fiji.sh "$F" mac-$t $t > $t.txt 2>&1 || rc=1; done
           cat corrections.txt piv-postprocess.txt; { echo '```'; cat corrections.txt piv-postprocess.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
       - name: Movie round trips

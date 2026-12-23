@@ -1,6 +1,8 @@
 // Version 2's corrections, checked on images whose right answer is known. Argument: <unused>|<output folder ending in />|<part, or empty for all>
 a = split(getArgument() + "| ", "|"); out = a[1]; part = String.trim(a[2]); fails = 0; report = out + "result.txt"; File.saveString("", report);
+began = getTime();
 function check(name, ok) {
+	name += "   [" + round((getTime() - began) / 1000) + " s]";
 	if (ok) File.append("ok      " + name, report); else { File.append("FAILED  " + name, report); fails++; } }
 function wanted(p) { if (part == "" || part == p) return true; return false; }
 function sel(title) {		// The system may bring another window to the front a moment after one was closed or opened, and
