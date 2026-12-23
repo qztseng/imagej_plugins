@@ -7,18 +7,11 @@ import java.awt.Color;
 import ij.plugin.*;
 import ij.plugin.filter.MaximumFinder;
 import ij.measure.ResultsTable;
-import java.awt.image.BufferedImage;
-import java.nio.FloatBuffer;
-import org.bytedeco.javacv.*;
-import org.bytedeco.javacpp.*;
-import org.bytedeco.javacv.Java2DFrameUtils;
-import static org.bytedeco.javacpp.opencv_core.*;
-import static org.bytedeco.javacpp.opencv_imgproc.*;
+import io.github.qztseng.ijmatch.TemplateMatcher;
 
 
 /*
- * This plugin implement the template match method from OpenCV library. The interface between OpenCV and Java is 
- * using Samuel Audet's JavaCV code from: http://code.google.com/p/javacv/
+ * This plugin implements the template matching methods of the OpenCV library in pure Java (see TemplateMatcher).
  * The detailed algorithm of each matching method can be found at opencv's documentation page:
  * http://opencv.willowgarage.com/documentation/object_detection.html?highlight=matchtemplate#cvMatchTemplate
  * It supports 8 bit and 16 bit grayscale only. 
@@ -26,6 +19,7 @@ import static org.bytedeco.javacpp.opencv_imgproc.*;
  * 2013/05/14 Add support for 32bit grayscale
  * 2015/02/06 Update to latest javacv v0.10
  * 2019/03/17 Update to work with javacv 1.4.4
+ * 2026/12/23 Version 2: pure Java, OpenCV and JavaCV are no longer needed
  * 
  * By TSENG Qingzong (qztseng /at/ gmail dot com) 
  */
@@ -44,7 +38,6 @@ public class cvMatch_Template implements PlugIn {
     private static double mmth = 0.0;
     int[] dxdy = new int[2];
     private static ImagePlus img1, img2;
-    private BufferedImage bi, bi2;
     private int[] wList;
 
     @Override
@@ -222,101 +215,7 @@ public class cvMatch_Template implements PlugIn {
 
     public static FloatProcessor doMatch(ImageProcessor src, ImageProcessor tpl, int method, boolean showR) {
 
-        BufferedImage bi = null, bi2 = null;
-        FloatProcessor resultFp = null;
-        int srcW = src.getWidth();
-        int srcH = src.getHeight();
-        int tplW = tpl.getWidth();
-        int tplH = tpl.getHeight();
-        
-	Loader.load(opencv_core.class);         //call the loader before calling opencv core functions
-			
-	IplImage temp, temp2,res;
-        IplImage iplSrc = null;
-        IplImage iplTpl = null;
-                
-        switch (src.getBitDepth()) {
-
-            case 32:
-                /*convert source imageProcessor into iplImage*/
-                CvMat srcMat = CvMat.create(srcH, srcW, CV_32FC1);
-                double[] dArr1 = float2DtoDouble1DArray(src.getFloatArray(), srcW, srcH);
-                srcMat.put(0, dArr1, 0, dArr1.length);
-                iplSrc = srcMat.asIplImage();
-                
-                /*convert template imageProcessor into iplImage*/
-                CvMat tplMat = CvMat.create(tplH, tplW, CV_32FC1);
-                double[] dArr2 = float2DtoDouble1DArray(tpl.getFloatArray(), tplW, tplH);
-                tplMat.put(0, dArr2, 0, dArr2.length);
-                iplTpl = tplMat.asIplImage();
-                
-                break;
-            case 16:
-                /*since cvMatchTemplate don't accept 16bit image, we have to convert it to 32bit*/
-                iplSrc = cvCreateImage(cvSize(srcW, srcH), IPL_DEPTH_32F, 1);
-                bi = ((ShortProcessor) src).get16BitBufferedImage();
-                temp = Java2DFrameUtils.toIplImage(bi);
-                cvConvertScale(temp, iplSrc, 1 / 65535.0, 0);
-
-                iplTpl = cvCreateImage(cvSize(tplW, tplH), IPL_DEPTH_32F, 1);
-                bi2 = ((ShortProcessor) tpl).get16BitBufferedImage();
-                temp2 = Java2DFrameUtils.toIplImage(bi2);
-                cvConvertScale(temp2, iplTpl, 1 / 65535.0, 0);
-
-                temp.release();
-                temp2.release();
-
-                break;
-            case 8:
-
-                bi = src.getBufferedImage();
-				iplSrc = Java2DFrameUtils.toIplImage(bi);
-
-                bi2 = tpl.getBufferedImage();
-                iplTpl = Java2DFrameUtils.toIplImage(bi2);
-
-                break;
-            default:
-                IJ.error("Unsupported image type");
-                break;
-        }
-
-        res = cvCreateImage(cvSize(srcW - tplW + 1, srcH - tplH + 1), IPL_DEPTH_32F, 1);
-
-        /*
-        CV_TM_SQDIFF        = 0,
-        CV_TM_SQDIFF_NORMED = 1,
-        CV_TM_CCORR         = 2,
-        CV_TM_CCORR_NORMED  = 3,
-        CV_TM_CCOEFF        = 4,
-        CV_TM_CCOEFF_NORMED = 5;
-         */
-
-        cvMatchTemplate(iplSrc, iplTpl, res, method);
-        FloatBuffer fb = res.getFloatBuffer();
-        float[] f = new float[res.width() * res.height()];
-        fb.get(f, 0, f.length);
-        resultFp = new FloatProcessor(res.width(), res.height(), f, null);
-        cvReleaseImage(res);
-        
-        switch (src.getBitDepth()) {
-            case 32:
-                iplSrc.release();
-                iplTpl.release();
-                break;
-            case 16:
-                cvReleaseImage(iplSrc);
-                cvReleaseImage(iplTpl);
-                break;
-            case 8:
-                iplSrc.release();
-                iplTpl.release();
-                break;
-            default:
-                break;    
-        }
-
-        return resultFp;
+        return TemplateMatcher.match(src, tpl, method);
     }
 
     public static int[] findMax(ImageProcessor ip, int sW) {

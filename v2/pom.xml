@@ -8,7 +8,7 @@
   <name>ImageJ plugins by Qingzong Tseng, version 2</name>
   <url>https://github.com/qztseng/imagej_plugins</url>
   <licenses><license><name>GNU General Public License v3.0</name><url>https://www.gnu.org/licenses/gpl-3.0.txt</url></license></licenses>
-  <modules><module>core</module></modules>
+  <modules><module>core</module><module>template-matching</module><module>adaptive-threshold</module><module>piv</module><module>fttc</module><module>focused-slices</module></modules>
   <properties>
     <maven.compiler.source>1.8</maven.compiler.source>
     <maven.compiler.target>1.8</maven.compiler.target>

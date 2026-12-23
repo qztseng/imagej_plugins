@@ -69,7 +69,7 @@ public final class AdaptiveThreshold {
         if (n <= 7) d = SMALL[n / 2];
         else {
             double sigma = ((n - 1) * 0.5 - 1) * 0.3 + 0.8, sum = 0;
-            for (int i = 0; i < n; i++) { double x = i - (n - 1) * 0.5; d[i] = Math.exp(-0.5 / (sigma * sigma) * x * x); sum += d[i]; }
+            for (int i = 0; i < n; i++) { double x = i - (n - 1) * 0.5; d[i] = StrictMath.exp(-0.5 / (sigma * sigma) * x * x); sum += d[i]; }
             for (int i = 0; i < n; i++) d[i] /= sum;
         }
         float[] f = new float[n];

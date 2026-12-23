@@ -4,31 +4,22 @@ import ij.process.*;
 import ij.gui.*;
 import ij.plugin.filter.*;
 import ij.gui.DialogListener;
-import java.awt.image.BufferedImage;
 import java.awt.*;
 import java.awt.image.*;
-import org.bytedeco.javacv.*;
-import org.bytedeco.javacv.Java2DFrameUtils;
-import org.bytedeco.javacpp.*;
-import static org.bytedeco.javacpp.opencv_core.*;
-import static org.bytedeco.javacpp.opencv_imgproc.*;
+import io.github.qztseng.ijmatch.AdaptiveThreshold;
 
 
  /*
- *this plugin implement the adaptive thresholding method from OpenCV library. The interface between OpenCV and Java is
- *using Samuel Audet's JavaCV code from: http://code.google.com/p/javacv/
+ *This plugin implements the adaptive thresholding method of the OpenCV library in pure Java (see AdaptiveThreshold).
  *By Qingzong TSENG 2011/5/19
  *Add preview 2012/5/6
  *Using javacv, javacpp and opencv 2.3  2012/5/10
  *Using javacv, javacpp 0.10 2015/2/6
  *Using javacv, javacpp 1.4.4 2019/3/17
+ *Version 2: pure Java, OpenCV and JavaCV are no longer needed 2026/12/23
  */
  
  
- /*  How to compile:
- **  javac -d . -classpath (ImageJ folder)/ij.jar:(javacv folder)javacv.jar adaptiveThr_.java
- **
- */
  
  
 public class adaptiveThr_ implements ExtendedPlugInFilter, DialogListener {
@@ -36,13 +27,10 @@ public class adaptiveThr_ implements ExtendedPlugInFilter, DialogListener {
     ImagePlus img1;
     ImagePlus imgThr;
     ColorProcessor ipTemp, ipC;
-    BufferedImage bi1,bi2;
     static int method = -1;
     String[] methods = {"Mean", "Weighted mean"};
-    int[] mm = {CV_ADAPTIVE_THRESH_MEAN_C, CV_ADAPTIVE_THRESH_GAUSSIAN_C};
-    int tType = CV_THRESH_BINARY;
+    int[] mm = {AdaptiveThreshold.MEAN, AdaptiveThreshold.GAUSSIAN};
     static int bSize = 15;
-    double maxValue = 255;
     static double param1 = 0;
     
     private PlugInFilterRunner pfr;
@@ -157,25 +145,11 @@ public class adaptiveThr_ implements ExtendedPlugInFilter, DialogListener {
     
     public void run(ImageProcessor ip) {
         
-        Loader.load(opencv_core.class);
-        
         if(bSize%2!=1){             //force bSize to be odd number, otherwise take 3 as default value to avoid crash during preview
             bSize = 3;
         }
         
-        bi1 = ip.getBufferedImage();
-        //IplImage ipl = IplImage.createFrom(bi1);
-        IplImage ipl = Java2DFrameUtils.toIplImage(bi1);
-        IplImage res = IplImage.create(ipl.width(), ipl.height(), IPL_DEPTH_8U, 1);
-       
-        cvAdaptiveThreshold(ipl, res, maxValue, method, tType, bSize, param1);
-
-        //bi2 = res.getBufferedImage();
-        bi2 = Java2DFrameUtils.toBufferedImage(res);
-        ByteProcessor resultBb = new ByteProcessor(bi2);
-        
-        res.release();
-        ipl.release();
+        ByteProcessor resultBb = AdaptiveThreshold.apply(ip, method, bSize, param1);
         
         if(pv){
             if(imgThr==null){

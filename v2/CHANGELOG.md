@@ -12,7 +12,17 @@
   can differ on such images.
 - All other recorded matching results agree within 5e-5 (relative to the size of the terms for methods 0, 2 and 4).
 - Adaptive threshold: 111 of 112 recorded results are identical; in the other one, one pixel differs.
+- PIV with the template-matching methods: displacements agree within 0.005 pixel (0.0003 pixel on the 8-bit test
+  images). The position listed for the second-best peak can differ more. Cross-correlation PIV is identical.
+- Align slices: shifts agree within 0.0002 pixel; interpolated 8/16-bit stacks within 1 grey level.
+- FTTC and Find focused slices: identical.
 
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
+
+### Packaging
+- Each plugin is one jar in `plugins/`. Remove version 1's files first, including `adaptiveThr_.class` and
+  `Find_focused_slices.class`. Menu commands and macro options are unchanged.
+- FTTC: the source now contains the decimal-point fix that version 1's jar already had.
+- `PIV.cvMatchTemplate` and `TemplateMatching.cvMatch_Template.doMatch` remain available to scripts.

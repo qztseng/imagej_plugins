@@ -1,6 +1,6 @@
 package io.github.qztseng.ijmatch;
 
-/** In-place-style complex FFT in double precision for lengths of the form 2^a 3^b 5^c (Stockham autosort). Immutable, thread-safe. */
+/** Complex FFT in double precision for lengths of the form 2^a 3^b 5^c (Stockham autosort). Thread-safe. StrictMath makes results equal on every Java version. */
 final class Fft {
     final int n;
     private final int[] factors;
@@ -16,8 +16,8 @@ final class Fft {
         cos = new double[n];
         sin = new double[n];
         for (int i = 0; i < n; i++) {
-            cos[i] = Math.cos(2 * Math.PI * i / n);
-            sin[i] = -Math.sin(2 * Math.PI * i / n);
+            cos[i] = StrictMath.cos(2 * Math.PI * i / n);
+            sin[i] = -StrictMath.sin(2 * Math.PI * i / n);
         }
     }
 
@@ -57,8 +57,8 @@ final class Fft {
     private void pass(int p, int l, int m, int count, double[] ar, double[] ai, double[] br, double[] bi) {
         final int s = m * count;                 // run of equal twiddle factors
         final double c3 = -0.5, s3 = -Math.sqrt(3) / 2;
-        final double c51 = Math.cos(2 * Math.PI / 5), c52 = Math.cos(4 * Math.PI / 5);
-        final double s51 = -Math.sin(2 * Math.PI / 5), s52 = -Math.sin(4 * Math.PI / 5);
+        final double c51 = StrictMath.cos(2 * Math.PI / 5), c52 = StrictMath.cos(4 * Math.PI / 5);
+        final double s51 = -StrictMath.sin(2 * Math.PI / 5), s52 = -StrictMath.sin(4 * Math.PI / 5);
         for (int j = 0; j < l; j++) {
             final int in = j * p * s, w = j * m;  // twiddle exp(-2 pi i j q / (l p)) = table[j*q*m]
             final int o0 = j * s, step = l * s;

@@ -9,7 +9,7 @@ import ij.io.*;
 import java.util.Arrays;
 import java.io.*;
 import java.text.*;
-import org.opensourcephysics.display2d.GridPointData;
+import io.github.qztseng.ijmatch.TemplateMatcher;
 import java.util.Locale;
 
 
@@ -907,7 +907,7 @@ public class iterative_PIV implements PlugInFilter {
                     xOri = winS / 2;
                     yOri = winS / 2;
                 } else {  //use the normalized cross correlation as the matching method
-                    result = cvMatchTemplate.doMatch(tar.crop(), ref.crop(), 5, false);
+                    result = TemplateMatcher.match(tar.crop(), ref.crop(), 5);
                     xOri = border + i * vecS - xStart;
                     yOri = border + j * vecS - yStart;
                 }
@@ -2031,13 +2031,7 @@ public class iterative_PIV implements PlugInFilter {
     /*Function to interpolate the displacement at the current position from previous PIV iteration*/
     double[] lerpData(double _x, double _y, double[][][] _data) {
 
-        double[] result = new double[_data[0][0].length - 2];
-        GridPointData gd = new GridPointData(_data.length, _data[0].length, _data[0][0].length);
-        gd.setData(_data);
-        int[] ind = {0, 1, 2};
-        result = gd.interpolate(_x, _y, ind, result);
-
-        return result;
+        return GridInterpolator.interpolate(_data, _x, _y, 3);
     }
  
 }

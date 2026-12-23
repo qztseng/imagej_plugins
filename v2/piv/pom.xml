@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.qztseng</groupId><artifactId>imagej-plugins</artifactId><version>2.0.0-SNAPSHOT</version></parent>
+  <artifactId>PIV_</artifactId>
+  <name>iterative PIV</name>
+  <dependencies>
+    <dependency><groupId>net.imagej</groupId><artifactId>ij</artifactId></dependency>
+    <dependency><groupId>io.github.qztseng</groupId><artifactId>ijmatch-core</artifactId><version>${project.version}</version></dependency>
+  </dependencies>
+  <build><finalName>PIV_</finalName>
+    <plugins><plugin><artifactId>maven-shade-plugin</artifactId>
+      <executions><execution><phase>package</phase><goals><goal>shade</goal></goals><configuration>
+          <createDependencyReducedPom>false</createDependencyReducedPom>
+          <minimizeJar>true</minimizeJar>
+          <!-- private copies, so that no other plugin's or Fiji's version can clash with them -->
+          <relocations>
+            <relocation><pattern>io.github.qztseng.ijmatch</pattern><shadedPattern>PIV.shaded.io.github.qztseng.ijmatch</shadedPattern></relocation>
+          </relocations>
+          <filters><filter><artifact>*:*</artifact><excludes><exclude>META-INF/maven/**</exclude><exclude>META-INF/MANIFEST.MF</exclude></excludes></filter></filters>
+      </configuration></execution></executions>
+    </plugin></plugins>
+  </build>
+</project>
