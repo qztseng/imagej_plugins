@@ -9,11 +9,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: phase0-repro-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   repro:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -53,7 +56,7 @@ jobs:
       - name: Run scenarios
         run: |
           export WORK="$PWD/work"; s=testing/phase0/repro/scenario.sh; P="${{ matrix.name }}"
-          run() { "$s" "$P.$1" "$SRC" "${@:2}" >/dev/null 2>&1 & }
+          run() { "$s" "$P.$1" "$SRC" "${@:2}" 2>&1 | head -c 20000 & }   # printed as each one finishes
           if [ "${{ matrix.set }}" = latest ]; then
             run focus-loose-class focus loose:current/Find_focused_slices.class
             run align-site align site:Template_Matching
@@ -70,7 +73,7 @@ jobs:
             run adapt-manual-no-natives adapt loose:current/adaptiveThr_.class jar:current/libs_javacv1.4.4_opencv4.0.1/opencv.jar jar:current/libs_javacv1.4.4_opencv4.0.1/javacv.jar
           fi
           wait
-          cat work/reports/*.txt > report.txt; cut -c1-300 report.txt
+          cat work/reports/*.txt > report.txt
           { echo '```'; cut -c1-300 report.txt | head -c 900000; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

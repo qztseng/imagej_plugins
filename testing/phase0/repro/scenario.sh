@@ -7,7 +7,8 @@ label=$1; src=$2; test=$3; shift 3
 here=$(cd "$(dirname "$0")/.." && pwd); repo=$(cd "$here/../.." && pwd)
 work=${WORK:-$PWD/work}; mkdir -p "$work/$label" "$work/reports"; rm -rf "$work/$label"; cp -R "$src" "$work/$label"
 F="$work/$label"; R="$work/reports/$label.txt"; O="$work/reports/$label.out"; : > "$O"
-lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# macOS has no timeout; on Windows perl's alarm cannot stop a native program
+lim() { if command -v timeout >/dev/null; then timeout -k 5 "$@"; else perl -e 'alarm shift; exec @ARGV' "$@"; fi; }
 for s in "$@"; do v=${s#*:}; case $s in
   site:*) lim 90 "$F/fiji" --headless --update add-update-site "$v" "https://sites.imagej.net/$v/" >>"$O" 2>&1; sites=1;;
   loose:*) cp "$repo/$v" "$F/plugins/";;
