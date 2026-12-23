@@ -50,12 +50,21 @@ public class Phase0_Golden implements PlugIn {
         go(Macro.getValue(o, "group", ""), Macro.getValue(o, "samples", ""), Macro.getValue(o, "out", ""));
     }
 
+    static String trace(Throwable t) { StringWriter w = new StringWriter(); t.printStackTrace(new PrintWriter(w)); return w.toString(); }
+
+    /** Fiji's Windows launcher shows no output, so the result also goes to a file. */
+    static void status(String group, String text) {
+        System.out.println(text); System.out.flush();
+        try { PrintWriter w = new PrintWriter(new File(out, group + ".status"), "UTF-8"); w.println(text); w.close(); } catch (IOException e) { e.printStackTrace(); }
+    }
+
     static void go(String group, String s, String o) {
+        final String g = group;
         int rc = 1;
         try {
             samples = new File(s); out = new File(o); out.mkdirs();
             IJ.setExceptionHandler(new IJ.ExceptionHandler() {
-                public void handle(Throwable t) { t.printStackTrace(); Runtime.getRuntime().halt(3); }
+                public void handle(Throwable t) { status(g, "GOLDEN FAILED " + g + "\n" + trace(t)); Runtime.getRuntime().halt(3); }
             });
             zip = new ZipOutputStream(new FileOutputStream(new File(out, group + ".zip")));
             tsv = new PrintWriter(new OutputStreamWriter(new FileOutputStream(new File(out, group + ".tsv")), "UTF-8"));
@@ -68,10 +77,9 @@ public class Phase0_Golden implements PlugIn {
             else if (group.equals("focus")) focus();
             else throw new IllegalArgumentException(group);
             zip.close(); tsv.close();
-            System.out.println("GOLDEN OK " + group + " java=" + System.getProperty("java.version") + " ij=" + IJ.getFullVersion() + " os=" + System.getProperty("os.name") + "/" + System.getProperty("os.arch"));
+            status(group, "GOLDEN OK " + group + " java=" + System.getProperty("java.version") + " ij=" + IJ.getFullVersion() + " os=" + System.getProperty("os.name") + "/" + System.getProperty("os.arch"));
             rc = 0;
-        } catch (Throwable t) { t.printStackTrace(); }
-        System.out.flush();
+        } catch (Throwable t) { status(group, "GOLDEN FAILED " + group + "\n" + trace(t)); }
         Runtime.getRuntime().halt(rc);
     }
 
@@ -331,8 +339,10 @@ public class Phase0_Golden implements PlugIn {
                 ImagePlus imp = new ImagePlus("t", st.duplicate());
                 imp.show();
                 IJ.run(imp, "Find focused slices", o + " log");
-                ImagePlus r = WindowManager.getCurrentImage();
-                if (r == imp) throw new RuntimeException("no output");
+                ImagePlus r = null;    // by title: which window is current depends on the window system's timing
+                int[] ids = WindowManager.getIDList();
+                if (ids != null) for (int id : ids) if (WindowManager.getImage(id).getTitle().startsWith("Focused slices")) r = WindowManager.getImage(id);
+                if (r == null) throw new RuntimeException("no output");
                 StringBuilder sb = new StringBuilder();
                 for (int i = 1; i <= r.getStackSize(); i++) sb.append(r.getStack().getSliceLabel(i)).append(' ');
                 ResultsTable t = ResultsTable.getResultsTable("Find_Focus");

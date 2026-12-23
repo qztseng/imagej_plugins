@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.qztseng</groupId><artifactId>imagej-plugins</artifactId><version>2.0.0-SNAPSHOT</version></parent>
+  <artifactId>SaveAsMovie_</artifactId>
+  <name>Movie import and export</name>
+  <dependencies>
+    <dependency><groupId>net.imagej</groupId><artifactId>ij</artifactId></dependency>
+    <!-- Fiji brings these two with their native libraries. They must not be bundled: the natives are bound to the class names. -->
+    <dependency><groupId>org.bytedeco</groupId><artifactId>ffmpeg</artifactId><version>6.1.1-1.5.10</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.bytedeco</groupId><artifactId>javacpp</artifactId><version>1.5.10</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.bytedeco</groupId><artifactId>javacv</artifactId><version>1.5.10</version>
+      <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+  </dependencies>
+  <build><finalName>SaveAsMovie_</finalName>
+    <plugins><plugin><artifactId>maven-shade-plugin</artifactId>
+      <executions><execution><phase>package</phase><goals><goal>shade</goal></goals><configuration>
+          <createDependencyReducedPom>false</createDependencyReducedPom>
+          <minimizeJar>true</minimizeJar>
+          <!-- private copies, so that no other plugin's or Fiji's version can clash with them -->
+          <relocations>
+            <relocation><pattern>org.bytedeco.javacv</pattern><shadedPattern>ffmpegMovieIO.shaded.javacv</shadedPattern></relocation>
+          </relocations>
+          <filters><filter><artifact>*:*</artifact><excludes><exclude>META-INF/maven/**</exclude><exclude>META-INF/versions/**</exclude><exclude>**/*.cl</exclude><exclude>META-INF/MANIFEST.MF</exclude></excludes></filter></filters>
+      </configuration></execution></executions>
+    </plugin></plugins>
+  </build>
+</project>

@@ -1,0 +1,82 @@
+# Builds version 2 with its unit tests, then runs every plugin inside real Fiji installs that contain nothing but
+# the new jars, checks the results against version 1's recorded outputs, and writes and re-reads movies.
+name: v2
+on:
+  push:
+    branches: ['phase1/**', 'phase2/**', 'v2/**']
+    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', '.github/workflows/v2.yml']
+  pull_request:
+    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', '.github/workflows/v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: zulu, java-version: '8', cache: maven, cache-dependency-path: 'v2/**/pom.xml'}
+      - run: cd v2 && mvn -B -ntp package
+      - run: mkdir jars && cp v2/*/target/*.jar jars/ && rm jars/original-* jars/ijmatch-core-*
+      - uses: actions/upload-artifact@v4
+        with: {name: plugins, path: jars}
+  fiji:
+    needs: build
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: macos-arm64-latest,  os: macos-15,         zip: latest/fiji-latest-macos-arm64-jdk.zip}
+          - {name: macos-intel-latest,  os: macos-15-intel,   zip: latest/fiji-latest-macos64-jdk.zip}
+          - {name: macos-arm64-stable,  os: macos-15,         zip: stable/fiji-stable-macosx-jdk.zip}
+          - {name: windows-x64-latest,  os: windows-2022,     zip: latest/fiji-latest-win64-jdk.zip}
+          - {name: windows-x64-stable,  os: windows-2022,     zip: stable/fiji-stable-win64-jdk.zip}
+          - {name: linux-x64-latest,    os: ubuntu-24.04,     zip: latest/fiji-latest-linux64-jdk.zip}
+          - {name: linux-x64-stable,    os: ubuntu-24.04,     zip: stable/fiji-stable-linux64-jdk.zip}
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4        # only to compile the recorder; Fiji uses its own Java
+        with: {distribution: zulu, java-version: '17'}
+      - uses: actions/download-artifact@v4
+        with: {name: plugins, path: jars}
+      - name: Restore the Fiji download
+        id: zip
+        uses: actions/cache@v4
+        with: {path: fiji.zip, key: "fiji-20261223-${{ matrix.name }}"}
+      - name: Download Fiji
+        if: steps.zip.outputs.cache-hit != 'true'
+        run: |
+          u=https://downloads.imagej.net/fiji/${{ matrix.zip }}
+          curl -fsSL --retry 4 --retry-delay 20 -o fiji.zip "$u"
+          want=$(curl -fsSL --retry 4 "$u.sha256" | cut -c1-64); got=$( (sha256sum fiji.zip 2>/dev/null || shasum -a 256 fiji.zip) | cut -c1-64)
+          echo "want $want got $got"; [ "$want" = "$got" ]
+      - name: Run every plugin in Fiji
+        run: |
+          [ "$RUNNER_OS" = Linux ] && sudo apt-get -qq update && sudo apt-get -qq install -y xvfb >/dev/null
+          mkdir pristine; if [ "$RUNNER_OS" = Windows ]; then 7z x -bso0 -bsp0 -opristine fiji.zip; else unzip -q fiji.zip -d pristine; fi
+          export PLUGIN_JARS=$(ls "$PWD"/jars/*.jar | tr '\n' ' ') PIV_INPUT="$PWD/testing/golden/reference" WORK="$PWD/work"
+          testing/golden/record-in-fiji.sh "$(ls -d "$PWD"/pristine/Fiji*)" recorded
+      - name: Compare with version 1
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" testing/golden/check.py testing/golden/reference recorded | tee check.txt; rc=${PIPESTATUS[0]}
+          { grep -h GOLDEN recorded/*.status; echo '```'; cat check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
+      - name: Movie round trips
+        if: always()
+        run: |
+          WORK="$PWD/mwork" testing/movie/run-in-fiji.sh "$(ls -d "$PWD"/pristine/Fiji*)" jars/SaveAsMovie_.jar movie | tee movie.txt; rc=${PIPESTATUS[0]}
+          { echo '```'; cat movie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "recorded-${{ matrix.name }}", path: "recorded\nwork/*.log\ncheck.txt\nmovie"}

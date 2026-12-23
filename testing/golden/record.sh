@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# record.sh <ij.jar> <out dir> : record golden outputs in plain ImageJ with the committed, unmodified binaries.
+# record.sh <ij.jar> <out dir> : record golden outputs in plain ImageJ with the committed, unmodified binaries,
+# or with the jars named in PLUGIN_JARS (absolute paths) and nothing else.
 # Needs Java 8 (JAVA_HOME) and, on Linux, Xvfb. fttc needs piv.zip, so it runs last.
 set -e
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd); ij=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); mkdir -p "$2"; out=$(cd "$2" && pwd)
 W=${WORK:-$here/work}; rm -rf "$W"; mkdir -p "$W/app/plugins/jars" "$W/c" "$W/samples"
-cp "$repo"/current/*.jar "$repo"/current/*.class "$W/app/plugins/"; cp "$repo"/current/libs_*/*.jar "$W/app/plugins/jars/"
+if [ -n "$PLUGIN_JARS" ]; then cp $PLUGIN_JARS "$W/app/plugins/"
+else cp "$repo"/current/*.jar "$repo"/current/*.class "$W/app/plugins/"; cp "$repo"/current/libs_*/*.jar "$W/app/plugins/jars/"; fi
 (cd "$W/samples" && "${JAVA_HOME:+$JAVA_HOME/bin/}jar" xf "$repo/samples/Template_Matching_sample.zip"); cp "$repo/samples/PIV test image stack.tif" "$W/samples/"
 # ImageJ takes the current folder as its plugins folder if the name ends in "plugins", as this repo's does
 cd "$W/app"
