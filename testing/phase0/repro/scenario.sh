@@ -28,5 +28,8 @@ X=; [ "$(uname -s)" = Linux ] && X="xvfb-run -a"
 # No report after 70 s: ask the JVM for a thread dump (macOS and Linux) so the log shows where it hangs
 ( sleep 70; [ -s "$R" ] || pkill -QUIT -f "$F/.*fiji-(linux|macos)-" ) >/dev/null 2>&1 &
 lim 100 $X "$F/fiji" -macro "$mac" "$test|$out" >>"$O" 2>&1; rc=$?
+[ -s "$R" ] || case $(uname -s) in MINGW*|MSYS*)   # the Windows launcher prints nothing: ask Java itself
+  for j in "$F"/java/*/*/bin/java.exe; do [ -d "$F/jars/win64" ] && "$j" --module-path "$(cygpath -m "$F/jars/win64")" --list-modules 2>&1 | grep -v '^java\.\|^jdk\.' | head -5 >>"$O"; done;;
+esac
 { echo "######## $label (launcher exit $rc)"; cat "$R.head"; if [ -s "$R" ]; then cat "$R"; else echo "FIJI DID NOT START / NO REPORT. Output:"; grep -v '^\.*$' "$O" | grep -vE 'Downloading| done$' | tail -${TAIL:-400}; fi; } > "$R.tmp"
 mv "$R.tmp" "$R"; rm -f "$R.head"; cat "$R"; [ -n "$KEEP" ] || rm -rf "$F"; exit 0

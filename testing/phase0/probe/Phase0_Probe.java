@@ -44,6 +44,11 @@ public class Phase0_Probe implements PlugIn {
                     w.println("THROWN");
                     t.printStackTrace(w);
                 }
+                for (java.awt.Frame f : java.awt.Frame.getFrames())   // ImageJ shows plugin errors in a text window
+                    if (f instanceof ij.text.TextWindow && f.isShowing() && f.getTitle().contains("Exception")) {
+                        w.println("EXCEPTION WINDOW\n" + ((ij.text.TextWindow) f).getTextPanel().getText());
+                        ((ij.text.TextWindow) f).close();
+                    }
             }
             String log = IJ.getLog();
             w.println("-- log\n" + (log == null ? "" : log));
