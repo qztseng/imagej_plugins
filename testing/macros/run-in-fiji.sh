@@ -7,5 +7,9 @@ cp -R "$src" "$W/F"; cp $PLUGIN_JARS "$W/F/plugins/"; cp "$here/../../samples/PI
 export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$(n "$W/tmp")"; X=; [ "$(uname -s)" = Linux ] && X="xvfb-run -a"
 lim() { if command -v timeout >/dev/null; then timeout -k 5 "$@"; else perl -e 'alarm shift; exec @ARGV' "$@"; fi; }
 exe=$(ls "$W"/F/fiji "$W"/F/ImageJ-linux64 2>/dev/null | head -1)
+# shortly before the time limit: what is Java waiting for? (jstack must come from the Java that Fiji runs on)
+( sleep $((${LIMIT:-100} - 15)); js=$(find "$W/F" -name 'jstack' -o -name 'jstack.exe' | head -1); [ -n "$js" ] || exit
+  for p in $("$(dirname "$js")/jps" -q 2>/dev/null); do "$js" "${p%$'\r'}" 2>/dev/null | grep -A28 -E '^"(AWT-EventQueue|main|Run\$|Macro|SciJava|Thread)|deadlock'; done > "$W/threads.txt" ) & dump=$!
 (cd "$W/F" && lim ${LIMIT:-100} $X "$exe" -macro "$(n "$here/$3.ijm")" "$(n "$W/s.tif")|$(n "$W/out")/|$PART" > "$W/log" 2>&1)
-cat "$W/out/result.txt"; grep -q "DONE, 0 failed" "$W/out/result.txt" || { tail -20 "$W/log"; exit 1; }
+kill $dump 2>/dev/null
+cat "$W/out/result.txt"; grep -q "DONE, 0 failed" "$W/out/result.txt" || { tail -20 "$W/log"; head -300 "$W/threads.txt"; exit 1; }
