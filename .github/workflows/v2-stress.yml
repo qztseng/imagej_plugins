@@ -6,7 +6,7 @@ jobs:
   piv:
     runs-on: windows-2022
     timeout-minutes: 25
-    strategy: {fail-fast: false, matrix: {set: [stable]}}
+    strategy: {fail-fast: false, matrix: {set: [stable], tmp: [shared, private], n: [1, 2, 3, 4]}}
     defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +18,5 @@ jobs:
           (cd v2 && mvn -q -B -ntp package -DskipTests); mkdir pristine; 7z x -bso0 -bsp0 -opristine fiji.zip
           export PLUGIN_JARS=$(ls "$PWD"/v2/*/target/*.jar | grep -vE 'original-|core/' | tr '\n' ' '); src=$(ls -d "$PWD"/pristine/Fiji*)
           export PIV_INPUT="$PWD/testing/golden/reference" GROUPS_ONLY="piv match piv_options"
-          for i in 1 2 3; do
-            echo "== shared temp folder, round $i"; SHARED_TMP=1 WORK="$PWD/ws$i" testing/golden/record-in-fiji.sh "$src" outs$i 2>&1 | grep -E 'FAILED|GOLDEN' || true
-            echo "== private temp folder, round $i"; WORK="$PWD/wp$i" testing/golden/record-in-fiji.sh "$src" outp$i 2>&1 | grep -E 'FAILED|GOLDEN' || true
-          done
+          [ "${{ matrix.tmp }}" = shared ] && export SHARED_TMP=1
+          WORK="$PWD/w" testing/golden/record-in-fiji.sh "$src" out 2>&1 | grep -E 'FAILED|GOLDEN' || true
