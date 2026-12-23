@@ -45,6 +45,16 @@ public class Movie_Test implements PlugIn {
             ImagePlus ov = scene(true); Roi box = new Roi(20, 10, 40, 30); box.setFillColor(Color.green); ov.setOverlay(new Overlay(box));
             ImagePlus flat = scene(true); for (int i = 1; i <= N; i++) { ImageProcessor ip = flat.getStack().getProcessor(i); ip.setColor(Color.green); ip.fill(box); }
             all++; if (trip(d, "overlay", "avi", ov, flat, "container=.avi using=MPEG4 video=excellent", imp, "", 1, N)) ok++;
+            // 40 pictures and a sound track; the file name has no extension
+            File sound = new File(d, "movie_with_sound");
+            if (sound.exists()) {
+                all++;
+                IJ.run(imp, "import=[" + sound.getPath().replace('\\', '/') + "] starting=11 endnig=30");
+                ImagePlus m = WindowManager.getImage("movie_with_sound");
+                int got = m == null ? 0 : m.getStackSize();
+                say("movie_with_sound: " + got + " frames, 20 expected"); if (got == 20) ok++;
+                if (m != null) { m.changes = false; m.close(); }
+            }
             say("MOVIE " + ok + " of " + all + " correct");
             rc = ok == all ? 0 : 2;
         } catch (Throwable t) { StringWriter s = new StringWriter(); t.printStackTrace(new PrintWriter(s)); say("FAILED " + s); }

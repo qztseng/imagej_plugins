@@ -26,6 +26,7 @@
 - In batch mode of the Advanced command the same keys work next to `postprocessing=NMT` and `postprocessing=DMT`.
 
 ### Numerical differences from version 1
+These come from the new calculation code. Intended corrections follow in the next section.
 - **Normalised correlation (method 5) on low-contrast, bright 8-bit and 32-bit images.** Version 1 used OpenCV, whose
   single-precision FFT loses accuracy there. On the test images its scores were wrong by up to 0.05 (8-bit) and
   1.1 (32-bit). Version 2 agrees with exact arithmetic to about 1e-8, so scores, and possibly match positions,
@@ -42,42 +43,35 @@
   limit is now C1 + C2 x standard deviation, so other vectors can be rejected than before.
 - **PIV, batch mode:** macros with `postprocessing=None` or `postprocessing=NMT` ran the dynamic mean test instead.
   The chosen method is now used.
-
 - **Find focused slices:** the selected slices are now in their original order. Slices before the best one used to end up
   at the end, in version 1 for example 4 5 6 1 2 3.
 - **Find focused slices, 32-bit and colour images:** the variance was calculated from the wrong numbers. With a ROI, only
   the pixels inside it count now. 8-bit and 16-bit values without a ROI are unchanged. A stack without any contrast
   gives a message instead of an error.
-
 - **Align slices, square-difference methods (0 and 1):** these took the worst match instead of the best one. On the
   test stack the shifts were wrong by up to 73 pixels; now they agree with method 5 within 0.6 pixel.
 - **Align slices, interpolation:** "Bilinear" moved by whole pixels only and "Bicubic" was bilinear. Both now do what
   they say, so sub-pixel aligned stacks change. The shifts in the table change by less than 0.001 pixel.
 - Align slices also stops on Cancel, works with `show=false`, and accepts `sWindow`, `subPixel` and `itpMethod` in
   macros in any of the documented spellings.
-
 - **Template Matching:** the best match is right even if all scores are negative. Colour images, a template larger than
   the image, and multiple matching without a result give a message instead of an error.
-
 - **FTTC on grids with an even number of columns or rows:** the correction for the highest frequency was applied one
   position too far. On the test data the tractions change by 0.06 to 0.4% (rms) with regularisation and by 5% without.
   Grids with odd numbers are unchanged.
-
 - **FTTC and PIV files on computers with a decimal comma:** files are always written with a decimal point and without
   separators for thousands, and read correctly in both notations. The plugins stop if a file cannot be read.
-
 - **PIV with mixed settings:** each pass uses cross-correlation if its two window sizes are equal, and template matching
   otherwise. Before, the first pass decided for all, and the other passes could return zeros. A search window larger
   than the image gives a message.
-
 - **PIV, cross-correlation, near the image border:** where the window could not move as far as the previous pass asked,
   the difference was added to the result. In a test with a shift of 40 pixels, border vectors were wrong by 24.
-
 - **PIV, windows without a correlation peak:** they got the displacement of the previous window. Now they are 0 and
   flagged as invalid, so the median of the neighbours replaces them, also after the first pass.
 - **PIV, sub-pixel fit:** next to a correlation value of exactly 0, the vertical fit used horizontal values.
-
 - PIV no longer clears the Results table.
+- **Movie import:** frames of the sound track were counted as pictures, so movies with sound came in incomplete, and the
+  wrong range was imported. File names without an extension work, Cancel cancels, and unreadable frames are logged.
 
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
