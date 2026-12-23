@@ -118,5 +118,22 @@ if (wanted("fttc")) {
 	check("fttc: a file with decimal commas gives the same", ok);
 	close("*");
 }
+if (wanted("piv")) {
+	texture(600, 512); setMinAndMax(0.3, 0.7); run("8-bit");
+	shift = newArray(40, 10); cmd = newArray("Cross-correlation", "Advanced");
+	opt = newArray("piv1=128 piv2=64 piv3=0", "piv1=64 sw1=128 vs1=32 piv2=32 sw2=32 vs2=16 piv3=0 sw3=0 vs3=0 correlation=0.6");
+	what = newArray("shift larger than the border", "template matching, then cross-correlation");
+	for (k = 0; k < 2; k++) {
+		piece("p1", 60, 0, 512, 512); piece("p2", 60 - shift[k], 0, 512, 512); run("Images to Stack", "name=st title=p use");
+		run("Clear Results"); setResult("mine", 0, 7);
+		run("iterative PIV(" + cmd[k] + ")...", opt[k] + " save=[" + out + "p" + k + ".txt]");
+		w = worst(column(out + "p" + k + ".txt", 2), shift[k]); ok = false; if (w < 1) ok = true;
+		check("piv: " + what[k] + " (worst error " + w + ")", ok);
+		ok = false; if (nResults == 1) if (getResult("mine", 0) == 7) ok = true;
+		check("piv: Results table kept", ok);
+		close("st"); close("st_*"); close("Scale*");
+	}
+	close("*"); run("Clear Results");
+}
 File.append("DONE, " + fails + " failed", report);
 run("Quit");

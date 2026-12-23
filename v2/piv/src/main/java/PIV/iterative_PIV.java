@@ -5,6 +5,7 @@ import ij.process.*;
 import ij.gui.*;
 import ij.plugin.filter.*;
 import ij.measure.ResultsTable;
+import ij.plugin.filter.Analyzer;
 import ij.io.*;
 import java.util.Arrays;
 import java.io.*;
@@ -47,6 +48,18 @@ public class iterative_PIV implements PlugInFilter {
     }
 
     public void run(ImageProcessor ip) {
+
+        // the peak finder writes into ImageJ's Results table: give it another one, so that the user's results are kept
+        ResultsTable results = ResultsTable.getResultsTable();
+        Analyzer.setResultsTable(new ResultsTable());
+        try {
+            doRun();
+        } finally {
+            Analyzer.setResultsTable(results);
+        }
+    }
+
+    private void doRun() {
 
         int size = imp.getImageStackSize();
         title = imp.getTitle();
@@ -133,6 +146,8 @@ public class iterative_PIV implements PlugInFilter {
                 PIV0=plot_.convert2DPivTo3D(PIVdata0, dim[0], dim[1]);
             }
 
+            xc = winS == sW;        // each pass on its own: equal sizes mean conventional cross-correlation
+
             /*The main PIV function*/
             PIVdata = doPIV(imp, winS, vecS, sW, PIV0);
             //sb = generatePIVToPrint(PIVdata);
@@ -146,8 +161,6 @@ public class iterative_PIV implements PlugInFilter {
             }
 
             /*plot the PIV*/
-            xc = winS == sW;        // each pass on its own: equal sizes mean conventional cross-correlation
-
             //sb = generatePIVToPrint(PIVdata);
             //write2File(dir, title +"_PIVtemp1.txt", sb.toString());
             //IJ.log("after");
@@ -657,7 +670,7 @@ public class iterative_PIV implements PlugInFilter {
                 return false;
             }
         }
-        if(xc == true && !powerOf2Size(winS1)){
+        if(winS1 == sW1 && !powerOf2Size(winS1)){
                 IJ.error("PIV using conventional cross-correlation need the window size to be power of 2");
                 return false;
         }
@@ -810,6 +823,10 @@ public class iterative_PIV implements PlugInFilter {
                     refXStart = (width - border) - winS;
                 }
                 ref.setRoi(refXStart, refYStart, winS, winS);
+                if (xc) {       // at the image border the window could not move by the full pre-shift: use the real distance
+                    shiftX = xStart - refXStart;
+                    shiftY = yStart - refYStart;
+                }
 
                 /*check if we are matching features at the border*/
                 if (refYStart == 0 || refXStart == 0 || refYStart == height - winS || refXStart == width - winS) {
@@ -823,10 +840,6 @@ public class iterative_PIV implements PlugInFilter {
 //                }else{
 //                    edge = edgeUser;
 //                }
-                if (xc) {       // at the image border the window could not move by the full pre-shift: use the real distance
-                    shiftX = xStart - refXStart;
-                    shiftY = yStart - refYStart;
-                }
 
                 /*perform the cross-correlation or the normalized cross-correlation between the two window */
                 if (xc) { //use conventional cross-correlation instead of template matching
@@ -917,6 +930,8 @@ public class iterative_PIV implements PlugInFilter {
                             dxdyG[1] = -999;
                             dxdyG2[0] = -999;
                             dxdyG2[1] = -999;
+                            // no displacement, flagged as invalid (not the values of the previous window)
+                            dx1 = dy1 = mag1 = dx2 = dy2 = mag2 = 0;
                             c = 2;
                             p1 = 0;
                             p2 = 0;
@@ -930,8 +945,6 @@ public class iterative_PIV implements PlugInFilter {
                                 dxdyG2 = dxdyG;
                                 dx1 = dxdyG[0] - xOri;
                                 dy1 = dxdyG[1] - yOri;
-                            // no displacement, flagged as invalid (not the values of the previous window)
-                            dx1 = dy1 = mag1 = dx2 = dy2 = mag2 = 0;
                                
                                	if (xc){
                                		dx1 += shiftX;
@@ -1119,6 +1132,7 @@ public class iterative_PIV implements PlugInFilter {
                             vec[j * nx + i][9] = mag2;
                             vec[j * nx + i][10] = 0;                //no peak found, set correlation value to -1
                             vec[j * nx + i][11] = -1;
+                            vec[j * nx + i][15] = -1;               //flag it as invalid, to be replaced like in the later passes
                             invCount++;
                         }else if (Math.abs(dxdyG[0] - dxdy[0]) < rW / 2 && Math.abs(dxdyG[1] - dxdy[1]) < rH / 2) {
                             vec[j * nx + i][2] = dx1;				// valid displacement
@@ -1132,7 +1146,6 @@ public class iterative_PIV implements PlugInFilter {
                             vec[j * nx + i][10] = 0;
                             vec[j * nx + i][11] = result.getf(dxdy[2], dxdy[3]);
                         } else {
-                            vec[j * nx + i][15] = -1;               //flag it as invalid, to be replaced like in the later passes
                             vec[j * nx + i][2] = dx1;				// valid displacement
                             vec[j * nx + i][3] = dy1;
                             vec[j * nx + i][4] = mag1;
@@ -1529,6 +1542,8 @@ public class iterative_PIV implements PlugInFilter {
                 coord[0] = x;
             }
 
+            a = 0;      // not the values of the x direction
+            c = 0;
             if (ip.getPixel(x, y - 1) != 0) {
                 a = Math.log(ip.getPixel(x , y - 1));
             }
@@ -1542,8 +1557,6 @@ public class iterative_PIV implements PlugInFilter {
             }
 
 //            coord[0] = x
-            a = 0;      // not the values of the x direction
-            c = 0;
 //                    + (Math.log(ip.getPixel(x - 1, y))
 //                    - Math.log(ip.getPixel(x + 1, y)))
 //                    / (2 * Math.log(ip.getPixel(x - 1, y))

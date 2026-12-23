@@ -77,6 +77,8 @@
   flagged as invalid, so the median of the neighbours replaces them, also after the first pass.
 - **PIV, sub-pixel fit:** next to a correlation value of exactly 0, the vertical fit used horizontal values.
 
+- PIV no longer clears the Results table.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
