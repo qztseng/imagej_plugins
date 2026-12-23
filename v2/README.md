@@ -1,7 +1,8 @@
 # ImageJ plugins, version 2
 
 Version 2 of the plugins in [`current/`](../current), for current Fiji (Java 21), Fiji stable (Java 8) and plain
-ImageJ. **Not released yet.**
+ImageJ. [Download](https://github.com/qztseng/imagej_plugins/releases/latest) - [User guide](USAGE.md) -
+[What changed](CHANGELOG.md)
 
 | Jar | Menu |
 |---|---|
@@ -13,9 +14,15 @@ ImageJ. **Not released yet.**
 | `SaveAsMovie_.jar` | File > Save As > Movie..., File > Import > Movie(ffmpeg)... (needs Fiji) |
 
 ## Install
-1. If you used version 1: disable its update sites (Help > Update... > Manage update sites), let the updater restore
-   Fiji's own files, and delete `adaptiveThr_.class` and `Find_focused_slices.class` from the `plugins` folder.
-2. Copy the jars you need into the `plugins` folder and restart. No other files are needed.
+1. If you used version 1, remove it first:
+   - In Fiji: Help > Update... > Manage update sites. Untick the sites Template_Matching, iterativePIV, FFMPEG-javacv
+     and adaptiveThreshold, then apply the changes, so that the updater restores Fiji's own files.
+   - Delete what you copied into the `plugins` folder by hand: `adaptiveThr_.class`, `Find_focused_slices.class`,
+     `javacv.jar`, `javacpp.jar`, `opencv*.jar` and `ffmpeg*.jar`, and older copies of the jars above. In Fiji, leave the
+     files in the `jars` folder alone.
+2. Copy the jars you need into the `plugins` folder and restart ImageJ. No other files are needed.
+
+To go back to version 1, delete the version 2 jars and install version 1 again; its files and update sites are unchanged.
 
 ## PIV post-processing
 After the last pass, a dialog offers two tests for wrong vectors. Tick one or both; the plot shows the result at once and
@@ -35,8 +42,6 @@ run("Post-process saved PIV...", "input=[/data/piv] output=[/data/filtered] dyna
 
 In macros, give every window size, as the macro recorder does. A size that is left out keeps the value last used in
 this ImageJ session, for example the search windows (`sw1`, `sw2`, `sw3`) of an earlier Advanced PIV.
-
-What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## Build
 `cd v2 && mvn package` with JDK 8 or later; the jars are in `*/target/`. The tests compare the results with those

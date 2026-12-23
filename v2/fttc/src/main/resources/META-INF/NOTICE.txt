@@ -1,0 +1,5 @@
+FTTC, part of https://github.com/qztseng/imagej_plugins, GNU General Public License v3.0 (see LICENSE).
+
+This jar contains unmodified, renamed copies of:
+- JTransforms 2.4.0 by Piotr Wendykier, licensed under MPL 1.1, LGPL 2.1 or GPL 2.0; used here under the GPL
+- JAMA 1.0.3 by The MathWorks and the National Institute of Standards and Technology (NIST), public domain
