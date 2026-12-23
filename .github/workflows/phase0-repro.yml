@@ -1,0 +1,77 @@
+# Reproduces the field failures with the UNMODIFIED plugins in real Fiji installs.
+# Reads the live update sites; never uploads. A green job means "the scenarios ran", not "they passed":
+# read the reports in the job summary or the artifact.
+name: phase0-repro
+on:
+  push:
+    branches: ['phase0/**']
+    paths: ['testing/phase0/probe/**', 'testing/phase0/repro/**', '.github/workflows/phase0-repro.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  repro:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: macos-arm64-latest,  os: macos-15,         zip: latest/fiji-latest-macos-arm64-jdk.zip, set: latest}
+          - {name: macos-intel-latest,  os: macos-15-intel,   zip: latest/fiji-latest-macos64-jdk.zip,     set: latest}
+          - {name: macos-arm64-stable,  os: macos-15,         zip: stable/fiji-stable-macosx-jdk.zip,      set: stable}
+          - {name: windows-x64-latest,  os: windows-2022,     zip: latest/fiji-latest-win64-jdk.zip,       set: latest}
+          - {name: windows-x64-stable,  os: windows-2022,     zip: stable/fiji-stable-win64-jdk.zip,       set: stable}
+          - {name: linux-x64-latest,    os: ubuntu-24.04,     zip: latest/fiji-latest-linux64-jdk.zip,     set: latest}
+          - {name: linux-x64-stable,    os: ubuntu-24.04,     zip: stable/fiji-stable-linux64-jdk.zip,     set: stable}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Restore the Fiji download
+        id: zip
+        uses: actions/cache@v4
+        with:
+          path: fiji.zip
+          key: fiji-20261223-${{ matrix.name }}
+      - name: Download Fiji
+        if: steps.zip.outputs.cache-hit != 'true'
+        run: |
+          u=https://downloads.imagej.net/fiji/${{ matrix.zip }}
+          curl -fsSL --retry 4 --retry-delay 20 -o fiji.zip "$u"
+          want=$(curl -fsSL --retry 4 "$u.sha256" | cut -c1-64); got=$( (sha256sum fiji.zip 2>/dev/null || shasum -a 256 fiji.zip) | cut -c1-64)
+          echo "want $want got $got"; [ "$want" = "$got" ]
+      - name: Prepare
+        run: |
+          [ "$RUNNER_OS" = Linux ] && sudo apt-get -qq update && sudo apt-get -qq install -y xvfb >/dev/null
+          mkdir pristine && unzip -q fiji.zip -d pristine
+          src=$(ls -d "$PWD"/pristine/Fiji*); echo "SRC=$src" >> "$GITHUB_ENV"; ls "$src"
+          testing/phase0/repro/build-probe.sh "$(ls "$src"/jars/ij-1*.jar)"
+      - name: Run scenarios
+        run: |
+          export WORK="$PWD/work"; s=testing/phase0/repro/scenario.sh; P="${{ matrix.name }}"
+          run() { "$s" "$P.$1" "$SRC" "${@:2}" >/dev/null 2>&1 & }
+          if [ "${{ matrix.set }}" = latest ]; then
+            run focus-loose-class focus loose:current/Find_focused_slices.class
+            run align-site align site:Template_Matching
+            wait
+            run adapt-site adapt site:adaptiveThreshold
+          else
+            run focus-loose-class focus loose:current/Find_focused_slices.class
+            run align-site align site:Template_Matching
+            wait
+            run adapt-site adapt site:adaptiveThreshold
+            run adapt-site-plus-ijopencv adapt site:adaptiveThreshold site:IJ-OpenCV
+            wait
+            run align-site-javacpp-1.5.8 align site:Template_Matching core-javacpp:1.5.8
+            run adapt-manual-no-natives adapt loose:current/adaptiveThr_.class jar:current/libs_javacv1.4.4_opencv4.0.1/opencv.jar jar:current/libs_javacv1.4.4_opencv4.0.1/javacv.jar
+          fi
+          wait
+          cat work/reports/*.txt | tee -a report.txt | cut -c1-300
+          { echo '```'; cut -c1-300 report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "report-${{ matrix.name }}", path: work/reports}
