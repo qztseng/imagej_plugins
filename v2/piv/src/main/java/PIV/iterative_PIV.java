@@ -34,7 +34,6 @@ public class iterative_PIV implements PlugInFilter {
     double[][] PIVdata1, PIVdata, PIVdata0;         //working PIV data
     double[][][] PIV0;          //PIV data from the previous iteration
     
-    int action = 3;
     double noiseNMT1 = 0.2,thrNMT1 = 5, c1DMT = 3, c2DMT = 1;   //parameters for PIV postprocessing
     
     double sdR, meanR;          //pixel statistics of the correlation result image
@@ -60,6 +59,7 @@ public class iterative_PIV implements PlugInFilter {
 
         if (size != 2) {
             IJ.error("2 slices stack is required");
+            return;
         }
 
         if(arg.equals("Cross-correlation")){
@@ -164,9 +164,9 @@ public class iterative_PIV implements PlugInFilter {
 
         /*Show the post processing dialog for the normalized median test or dynamic mean test*/
         if(!batch){
-            PIVdata1 = pivPostProcess(PIVdata);
-            //After post processing, close the original PIV plot, and redraw the processed PIV
             ImagePlus vPlot = WindowManager.getImage(title + sf);
+            PIVdata1 = pivPostProcess(PIVdata, vPlot);
+            //After post processing, close the original PIV plot, and redraw the processed PIV
             if (vPlot != null) {
                 vPlot.close();
             }
@@ -175,7 +175,7 @@ public class iterative_PIV implements PlugInFilter {
                 IJ.log(""+title+sf+":");
                 logPIV(PIVdata1);
             }
-        }else if (!"None".equals(ppMethod)) {  //In batch mode and post-processing != None
+        }else if (!"None".equals(ppMethod) || PostProcess.inMacro()) {  //In batch mode and post-processing != None
             PIVdata1 = pivPostProcess_batch(PIVdata);
 	    sb = generatePIVToPrint(PIVdata1);
             write2File(dir, title + sf+"_"+ppMethod+"_disp.txt", sb.toString());
@@ -189,12 +189,8 @@ public class iterative_PIV implements PlugInFilter {
     }
 
 
-    private double[][] pivPostProcess(double[][] _PIV) {
-
-        double[][] _PIVa = new double[_PIV.length][_PIV[0].length];
-        for (int i = 0; i < _PIVa.length; i++) {
-            System.arraycopy(_PIV[i], 0, _PIVa[i], 0, _PIV[i].length);
-        }
+    /** Interactive (or from a macro, unless in batch mode): ask, show the effect in the plot of the last pass, save. */
+    private double[][] pivPostProcess(double[][] _PIV, ImagePlus vPlot) {
 
         if (db) {
             // show a waitForUser dialog, so that we can check the vector and the log value
@@ -202,78 +198,51 @@ public class iterative_PIV implements PlugInFilter {
             wd.show();
         }
 
-        boolean OK = false;
-        do {
-            //show the post-process dialog
-            if (!getParamsP()) {
-                dCanceled = true;
-                return _PIV;
-            }
-            ImagePlus vPlot = WindowManager.getImage(title + "_temp");
-            switch (action) {
-                case 0:
-                    _PIVa = new PivFilter(nx, ny).normalizedMedianTest(_PIVa, noiseNMT1, thrNMT1);
-                    _PIVa = new PivFilter(nx, ny).replaceByMedian(_PIVa);
-                    break;
-                case 1:
-                    _PIVa = new PivFilter(nx, ny).dynamicMeanTest(_PIVa, c1DMT, c2DMT);
-                    _PIVa = new PivFilter(nx, ny).replaceByMedian(_PIVa);
-                    break;
-                case 2:         //restore the original PIV
-                    for (int i = 0; i < _PIVa.length; i++) {
-                        System.arraycopy(_PIV[i], 0, _PIVa[i], 0, _PIV[i].length);
-                    }
-                    break;
-                case 3:         //accept this PIV
-                    //_PIVa = _PIV;
-                    OK = true;
-            }
-            if (vPlot != null) {
-                vPlot.close();
-            }
-            plotPIV(_PIVa, title + "_temp", false);
-            if (db) {
-                logPIV(_PIVa);
-            }
-
-        } while (!OK);
-
-        ImagePlus vPlot = WindowManager.getImage(title + "_temp");
-        if (vPlot != null) {
-            vPlot.close();
+        dCanceled = true;
+        PostProcess.Settings s = PostProcess.ask(_PIV, nx, ny, vPlot, max0, null);
+        if (s == null) {
+            return _PIV;
         }
+        double[][] _PIVa = PostProcess.apply(_PIV, nx, ny, s);
+        IJ.log("PIV post-processing: " + s);
+        IJ.log(PostProcess.summary(_PIV, _PIVa));
 
-        if (db) {
-            IJ.log("PIV post process:");
-            logPIV(_PIVa);
+        String options = Macro.getOptions();
+        if (options != null && Macro.getValue(options, "save", "").isEmpty()) {
+            IJ.log("PIV result not saved: the macro has no save=[path]");      // never stop a macro with a file dialog
+            return _PIVa;
         }
-        if (action == 3) {
-            StringBuffer sb = generatePIVToPrint(_PIVa);
-            write2File(dir, file, sb.toString());
+        SaveDialog sd = new SaveDialog("Save PIVdata", IJ.getDirectory("home"), "PIV_" + imp.getTitle(), ".txt");
+        if (sd.getDirectory() != null && sd.getFileName() != null) {
+            dir = sd.getDirectory();
+            file = sd.getFileName();
+            write2File(dir, file, generatePIVToPrint(_PIVa).toString());
+            dCanceled = false;
         }
-        dCanceled = false;
         return _PIVa;
-
     }
 
     private double[][] pivPostProcess_batch(double[][] _PIV) {
 
-	double[][] _PIVa = new double[_PIV.length][_PIV[0].length];
-        for (int i = 0; i < _PIVa.length; i++) {
-            System.arraycopy(_PIV[i], 0, _PIVa[i], 0, _PIV[i].length);
+        PostProcess.Settings s = new PostProcess.Settings();
+        if (PostProcess.inMacro()) {        // same keys as in the post-processing dialog
+            s = PostProcess.ask(_PIV, nx, ny, null, max0, null);
+            ppMethod = s.nmt && s.dmt ? "NMT_DMT" : s.nmt ? "NMT" : "DMT";
+        } else if ("NMT".equals(ppMethod)) {
+            s.nmt = true;
+            s.noise = noiseNMT1;
+            s.threshold = thrNMT1;
+        } else {
+            s.dmt = true;
+            s.c1 = c1DMT;
+            s.c2 = c2DMT;
         }
-
-	if("NMT".equals(ppMethod)) {
-	    _PIVa = new PivFilter(nx, ny).normalizedMedianTest(_PIVa, noiseNMT1, thrNMT1);
-	    _PIVa = new PivFilter(nx, ny).replaceByMedian(_PIVa);
-	}else{
-	    _PIVa = new PivFilter(nx, ny).dynamicMeanTest(_PIVa, c1DMT, c2DMT);
-	    _PIVa = new PivFilter(nx, ny).replaceByMedian(_PIVa);
-	}
-
-	return _PIVa;
+        double[][] _PIVa = PostProcess.apply(_PIV, nx, ny, s);
+        IJ.log("PIV post-processing: " + s);
+        IJ.log(PostProcess.summary(_PIV, _PIVa));
+        return _PIVa;
     }
-	
+
     private void plotPIV(double[][] PIV, String title, boolean scaleGraph) {
 
         ImageProcessor ip = new ColorProcessor(width, height);
@@ -366,9 +335,9 @@ public class iterative_PIV implements PlugInFilter {
         gd.addCheckbox("Don't replace invalid vector by median?", false);
         //gd.addCheckbox("Find maximum correlation at edge?", false);
         gd.addCheckbox("batch mode?", false);
-	gd.addChoice("Postprocessing", (new String[]{"None", "NMT", "DMT"}), "None");
-	gd.addNumericField("Postprocessing parameter1", 0.2, 2);
-        gd.addNumericField("Postprocessing parameter1", 5, 2);
+	gd.addChoice("Postprocessing in batch mode", (new String[]{"None", "NMT", "DMT"}), "None");
+	gd.addNumericField("Postprocessing noise (NMT) or C1 (DMT)", 0.2, 2);
+        gd.addNumericField("Postprocessing threshold (NMT) or C2 (DMT)", 5, 2);
         if (dir.equals("")) {
             dir = "/";
         }
@@ -672,45 +641,6 @@ public class iterative_PIV implements PlugInFilter {
             }
         }else{
             return false;
-        }
-
-        return true;
-    }
-
-    /*The dialog for PIV post-processing*/
-    private boolean getParamsP() {
-
-        String[] actions = {"Normalized median test and replace invalid by median", "Dynamic mean test and replace invalid by median", "Restore unprocessed PIV", "Accept this PIV and output"};
-
-        GenericDialog gd = new GenericDialog("PIV post-processing");
-        gd.addChoice("What to do?", actions, actions[action]);
-        gd.addMessage("-----------------------");
-        gd.addMessage("Normalized median test parameters:");
-        gd.addNumericField("noise for NMT", noiseNMT1, 2);
-        gd.addNumericField("Threshold for NMT", thrNMT1, 2);
-        gd.addMessage("-----------------------");
-        gd.addMessage("Dynamic mean test parameters:");
-        gd.addNumericField("C1 for DMT", c1DMT, 2);
-        gd.addNumericField("C2 for DMT", c2DMT, 2);
-        gd.addMessage("Dynamic threshold = C1+C2*(StdDev within the surrounding 3x3 vectors)");
-        gd.showDialog();
-
-        action = gd.getNextChoiceIndex();
-        noiseNMT1 = gd.getNextNumber();
-        thrNMT1 = gd.getNextNumber();
-        c1DMT = gd.getNextNumber();
-        c2DMT = gd.getNextNumber();
-
-        if (gd.wasCanceled()) {
-            return false;
-        }
-        if (action == 3) {
-            SaveDialog sd = new SaveDialog("Save PIVdata", IJ.getDirectory("home"), "PIV_" + imp.getTitle(), ".txt");
-            if (sd.getDirectory() == null || sd.getFileName() == null) {
-                return false;
-            }
-            dir = sd.getDirectory();
-            file = sd.getFileName();
         }
 
         return true;
@@ -1641,7 +1571,7 @@ public class iterative_PIV implements PlugInFilter {
     /**
      * Generate PIV data as ready to print string
      */
-    private StringBuffer generatePIVToPrint(double[][] data) {
+    static StringBuffer generatePIVToPrint(double[][] data) {
         NumberFormat nf = NumberFormat.getInstance(Locale.US);
         if (nf instanceof DecimalFormat) {
             ((DecimalFormat) nf).applyPattern("###.##;-###.##");
@@ -1674,7 +1604,7 @@ public class iterative_PIV implements PlugInFilter {
      * @param info info the write to file
      * @see java.io.FileOutputStream#FileOutputStream(java.lang.String)
      */
-    public boolean write2File(String directory, String file_name, String info) {
+    public static boolean write2File(String directory, String file_name, String info) {
 
         PrintWriter print_writer = null;
 

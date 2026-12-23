@@ -4,9 +4,9 @@ name: v2
 on:
   push:
     branches: ['phase1/**', 'phase2/**', 'v2/**']
-    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', '.github/workflows/v2.yml']
+    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', 'testing/piv-postprocess/**', '.github/workflows/v2.yml']
   pull_request:
-    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', '.github/workflows/v2.yml']
+    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', 'testing/piv-postprocess/**', '.github/workflows/v2.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -72,6 +72,11 @@ jobs:
           py=$(command -v python3 || command -v python)
           "$py" testing/golden/check.py testing/golden/reference recorded | tee check.txt; rc=${PIPESTATUS[0]}
           { grep -h GOLDEN recorded/*.status; echo '```'; cat check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
+      - name: PIV post-processing from macros
+        if: always()
+        run: |
+          PLUGIN_JARS="$PWD/jars/PIV_.jar" LIMIT=200 testing/piv-postprocess/run-in-fiji.sh "$(ls -d "$PWD"/pristine/Fiji*)" ppwork | tee pp.txt; rc=${PIPESTATUS[0]}
+          { echo '```'; cat pp.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
       - name: Movie round trips
         if: always()
         run: |

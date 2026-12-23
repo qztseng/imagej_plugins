@@ -9,6 +9,17 @@
   FFmpeg compresses slightly differently, so file sizes differ, mostly for H.264.
 - The menu entry `Import Movie(ffmpeg` got its missing closing bracket. `File > Import > Movie(ffmpeg)...` is unchanged.
 
+### PIV post-processing
+- One dialog with all settings replaces the "What to do?" menu that had to be applied, accepted or restored step by
+  step. The vector plot shows the result while you change a value, marks the replaced vectors and counts them. The
+  result is always calculated from the original vectors, so there is nothing to restore.
+- Both tests can be used together and repeated.
+- It works from macros and records as one command, for every PIV command: add for example
+  `normalized_median_test noise=0.2 threshold=5 save=[/path/result.txt]`. Without `save=` nothing is written and no
+  file dialog opens. Macros of version 1 with `what=[...]` still work; they used to repeat forever.
+- New command `Plugins > PIV > Post-process saved PIV...` for one saved PIV file or a whole folder.
+- In batch mode of the Advanced command the same keys work next to `postprocessing=NMT` and `postprocessing=DMT`.
+
 ### Numerical differences from version 1
 - **Normalised correlation (method 5) on low-contrast, bright 8-bit and 32-bit images.** Version 1 used OpenCV, whose
   single-precision FFT loses accuracy there. On the test images its scores were wrong by up to 0.05 (8-bit) and
@@ -33,6 +44,6 @@
 
 ### Packaging
 - Each plugin is one jar in `plugins/`. Remove version 1's files first, including `adaptiveThr_.class` and
-  `Find_focused_slices.class`. Menu commands and macro options are unchanged.
+  `Find_focused_slices.class`. Menu commands and macro options of version 1 still work.
 - FTTC: the source now contains the decimal-point fix that version 1's jar already had.
 - `PIV.cvMatchTemplate` and `TemplateMatching.cvMatch_Template.doMatch` remain available to scripts.
