@@ -260,7 +260,7 @@ final class PivFilter {
         for (int i = 0; i < val.length; i++) {
             sum += (val[i] - mean) * (val[i] - mean);
         }
-        return sum / val.length;
+        return Math.sqrt(sum / val.length);
     }
 
     /** Copied from the JPiv package (http://www.jpiv.vennemann-online.de/)

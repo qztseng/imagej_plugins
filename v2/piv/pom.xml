@@ -7,6 +7,7 @@
   <dependencies>
     <dependency><groupId>net.imagej</groupId><artifactId>ij</artifactId></dependency>
     <dependency><groupId>io.github.qztseng</groupId><artifactId>ijmatch-core</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>junit</groupId><artifactId>junit</artifactId></dependency>
   </dependencies>
   <build><finalName>PIV_</finalName>
     <plugins><plugin><artifactId>maven-shade-plugin</artifactId>

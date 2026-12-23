@@ -21,6 +21,12 @@
 - Align slices: shifts agree within 0.0002 pixel; interpolated 8/16-bit stacks within 1 grey level.
 - FTTC and Find focused slices: identical.
 
+### Corrections that change results
+- **PIV, dynamic mean test:** it used the variance where the dialog and the literature say standard deviation. The
+  limit is now C1 + C2 x standard deviation, so other vectors can be rejected than before.
+- **PIV, batch mode:** macros with `postprocessing=None` or `postprocessing=NMT` ran the dynamic mean test instead.
+  The chosen method is now used.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.

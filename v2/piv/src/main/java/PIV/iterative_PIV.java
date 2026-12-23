@@ -175,7 +175,7 @@ public class iterative_PIV implements PlugInFilter {
                 IJ.log(""+title+sf+":");
                 logPIV(PIVdata1);
             }
-        }else if (ppMethod != "None") {  //In batch mode and post-processing != None
+        }else if (!"None".equals(ppMethod)) {  //In batch mode and post-processing != None
             PIVdata1 = pivPostProcess_batch(PIVdata);
 	    sb = generatePIVToPrint(PIVdata1);
             write2File(dir, title + sf+"_"+ppMethod+"_disp.txt", sb.toString());
@@ -263,7 +263,7 @@ public class iterative_PIV implements PlugInFilter {
             System.arraycopy(_PIV[i], 0, _PIVa[i], 0, _PIV[i].length);
         }
 
-	if(ppMethod=="NMT") {
+	if("NMT".equals(ppMethod)) {
 	    _PIVa = new PivFilter(nx, ny).normalizedMedianTest(_PIVa, noiseNMT1, thrNMT1);
 	    _PIVa = new PivFilter(nx, ny).replaceByMedian(_PIVa);
 	}else{
@@ -397,7 +397,7 @@ public class iterative_PIV implements PlugInFilter {
         ppMethod = gd.getNextChoice();
 	pp1 = (double) gd.getNextNumber();
 	pp2 = (double) gd.getNextNumber();
-	if (ppMethod=="NMT"){
+	if ("NMT".equals(ppMethod)){
 		noiseNMT1 = pp1;
 		thrNMT1 = pp2;
 	}else{
