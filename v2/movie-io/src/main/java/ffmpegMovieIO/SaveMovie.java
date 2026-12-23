@@ -9,11 +9,8 @@ import ij.gui.Roi;
 import ij.gui.GenericDialog;
 import ij.io.SaveDialog;
 import java.awt.image.BufferedImage;
-import static org.bytedeco.javacpp.opencv_core.*;
-import static org.bytedeco.javacpp.avcodec.*;
-import static org.bytedeco.javacpp.avutil.*;
-import org.bytedeco.javacpp.*;
-import org.bytedeco.javacv.Java2DFrameUtils;
+import static org.bytedeco.ffmpeg.global.avcodec.*;
+import static org.bytedeco.ffmpeg.global.avutil.*;
 import org.bytedeco.javacv.Java2DFrameConverter;
 import org.bytedeco.javacv.FFmpegFrameRecorder;
 import org.bytedeco.javacv.FrameRecorder;
@@ -27,6 +24,7 @@ import org.bytedeco.javacv.FrameRecorder;
  * Third version 2012/7/17 add option to reduce memory usage
  * v4	2015/02/06 update to the latest javacv 0.10
  * v5   2019/03/18 update to work with javacv 1.4.4
+ * v6   2026/12/23 use the FFmpeg that comes with Fiji; OpenCV is no longer needed
  * @author Qingzong TSENG, qztseng "at" gmail com. 
  */
 public class SaveMovie implements PlugInFilter {
@@ -93,13 +91,11 @@ public class SaveMovie implements PlugInFilter {
         width = imp1.getWidth();
         height = imp1.getHeight();
         ImageProcessor  ipOri;
-        //IplImage image;
         int frames;
         BufferedImage bi;
         
-		Loader.load(opencv_core.class);
-		
         if(arg.equals("about")){showAbout();return;}
+        if(!FFmpegCheck.available()) return;
         if(!showDialog()) return;
         
         if(zSerie) frames = imp1.getNSlices();
@@ -127,10 +123,7 @@ public class SaveMovie implements PlugInFilter {
                     else                {imp1.setC(i);}
 
                     bi = (imp1.flatten()).getBufferedImage();
-                    //image = IplImage.createFrom(bi);
-					//image = Java2DFrameUtils.toIplImage(bi);
                     recorder.record(new Java2DFrameConverter().convert(bi), AV_PIX_FMT_ARGB);   //BGRA
-                    //image.release();
                     bi.flush();
                 }
                 recorder.stop();
@@ -148,10 +141,7 @@ public class SaveMovie implements PlugInFilter {
                     IJ.showProgress(i+1, frames);
                     ipOri = stk.getProcessor(i);
                     bi = ipOri.getBufferedImage();
-                    //image = IplImage.createFrom(bi);
-					//image = Java2DFrameUtils.toIplImage(bi);
                     recorder.record(new Java2DFrameConverter().convert(bi), AV_PIX_FMT_ARGB);
-                    //image.release();
                     bi.flush();
                 }
                 recorder.stop();

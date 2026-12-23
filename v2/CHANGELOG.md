@@ -4,6 +4,10 @@
 
 ### Changed
 - Template matching and adaptive threshold are now pure Java. OpenCV, JavaCV and JavaCPP are no longer needed.
+- Movie import and export uses the FFmpeg library that comes with Fiji, so it no longer replaces Fiji's own files. In
+  plain ImageJ, which has no FFmpeg, it now says so. All five codecs and three containers are kept. The newer
+  FFmpeg compresses slightly differently, so file sizes differ, mostly for H.264.
+- The menu entry `Import Movie(ffmpeg` got its missing closing bracket. `File > Import > Movie(ffmpeg)...` is unchanged.
 
 ### Numerical differences from version 1
 - **Normalised correlation (method 5) on low-contrast, bright 8-bit and 32-bit images.** Version 1 used OpenCV, whose

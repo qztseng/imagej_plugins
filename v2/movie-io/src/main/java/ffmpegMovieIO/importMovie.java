@@ -10,12 +10,7 @@ import ij.plugin.PlugIn;
 import ij.process.ByteProcessor;
 import ij.process.ColorProcessor;
 import java.awt.image.BufferedImage;
-import static org.bytedeco.javacpp.opencv_core.*;
-import static org.bytedeco.javacpp.opencv_imgproc.*;
-import static org.bytedeco.javacpp.avcodec.*;
-import static org.bytedeco.javacpp.avutil.*;
 import org.bytedeco.javacv.*;
-import org.bytedeco.javacpp.*;
 import org.bytedeco.javacv.FFmpegFrameGrabber;
 import org.bytedeco.javacv.FrameGrabber;
 
@@ -28,6 +23,7 @@ import org.bytedeco.javacv.FrameGrabber;
  * Third version 2012/7/17 add option to reduce memory usage
  * v4	2015/02/06 update to the latest javacv 0.10
  * v5   2019/03/18 update to work with javacv 1.4.4
+ * v6   2026/12/23 use the FFmpeg that comes with Fiji; OpenCV is no longer needed
  * @author Qingzong TSENG, qztseng "at" gmail com. 
  */
 
@@ -51,12 +47,11 @@ public class importMovie
   public void run(String arg)
   {
     if (arg.equals("about")) { showAbout(); return; }
+    if (!FFmpegCheck.available()) return;
     if (!showDialog()) return;
 
     FrameGrabber fG = new FFmpegFrameGrabber(this.dir + this.file);
-	OpenCVFrameConverter.ToIplImage converter = new OpenCVFrameConverter.ToIplImage();
-    IplImage cFrame2;
-	BufferedImage bi, bi2;
+	BufferedImage bi;
 
     this.counter = 1;
     try
@@ -96,11 +91,7 @@ public class importMovie
 
               is.addSlice(cp);
             } else {
-              cFrame2 = IplImage.create(cFrame.imageWidth, cFrame.imageHeight, cFrame.imageDepth, 1);
-              cvCvtColor(converter.convert(cFrame), cFrame2, 6);
-              bi2 = Java2DFrameUtils.toBufferedImage(cFrame2);
-              ByteProcessor bp = new ByteProcessor(bi2);
-              is.addSlice(bp);
+              is.addSlice(toGray(bi));
             }
           }
         }
@@ -120,6 +111,19 @@ public class importMovie
     catch (Exception e) {
       IJ.error("Error:" + e);
     }
+  }
+
+  /** 8-bit luminance with the same integer weights as OpenCV's BGR to gray conversion, used by version 1. */
+  static ByteProcessor toGray(BufferedImage bi)
+  {
+    int w = bi.getWidth(), h = bi.getHeight();
+    int[] rgb = bi.getRGB(0, 0, w, h, null, 0, w);
+    byte[] g = new byte[w * h];
+    for (int i = 0; i < g.length; i++) {
+      int c = rgb[i];
+      g[i] = (byte)((((c >> 16) & 255) * 4899 + ((c >> 8) & 255) * 9617 + (c & 255) * 1868 + 8192) >> 14);
+    }
+    return new ByteProcessor(w, h, g, null);
   }
 
   private boolean showDialog()
