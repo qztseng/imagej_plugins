@@ -148,11 +148,11 @@ if (wanted("contrast")) {
 		makeRectangle(47, 61, 30, 24); run("Duplicate...", "title=tpl"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
 		selectWindow("t3"); run("Select None");
 		run("cvMatch_Template...", "image=t3 method=[Normalized correlation coefficient] template=tpl show output tolerence=0.1 threshold=0");
-		selectWindow("Match result"); getStatistics(n, score[k]);
+		selectWindow("Match result"); getStatistics(area, score[k]);
 		close("Match result"); close("tpl"); close("t3"); close("t");
 		for (j = 0; j < 2; j++) { piece("q" + j, 60 - 7 * j, 0, 512, 512); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT"); }
 		run("Images to Stack", "name=qs title=q use"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax(); run("Clear Results");
-		run("iterative PIV(Basic)...", "piv1=128 piv2=64 piv3=0 correlation=0.6 save=[" + out + "c" + k + ".txt]");
+		run("iterative PIV(Basic)...", "piv1=128 sw1=256 piv2=64 sw2=128 piv3=0 sw3=0 correlation=0.6 save=[" + out + "c" + k + ".txt]");
 		f[k] = File.openAsString(out + "c" + k + ".txt"); close("Scale*"); close("qs_*"); selectWindow("qs"); run("Clear Results");
 		run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=true itpmethod=0 ref.slice=1 show=true");
 		al[k] = getResult("dX", 0); close("qs"); run("Clear Results");
