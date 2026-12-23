@@ -22,6 +22,8 @@ out=$R; mac="$here/probe/probe.ijm"
 command -v cygpath >/dev/null && { out=$(cygpath -m "$R"); mac=$(cygpath -m "$mac"); }
 cache="$work/$label/javacpp-cache"; command -v cygpath >/dev/null && cache=$(cygpath -m "$cache")
 export JAVA_TOOL_OPTIONS="-Dorg.bytedeco.javacpp.cachedir=$cache"
+# ImageJ takes the current folder as its plugins folder if the name ends in "plugins", as this repo's does
+cd "$F" || exit 0
 X=; [ "$(uname -s)" = Linux ] && X="xvfb-run -a"
 # No report after 70 s: ask the JVM for a thread dump (macOS and Linux) so the log shows where it hangs
 ( sleep 70; [ -s "$R" ] || pkill -QUIT -f "$F/.*fiji-(linux|macos)-" ) >/dev/null 2>&1 &
