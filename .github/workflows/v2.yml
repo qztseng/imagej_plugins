@@ -3,7 +3,7 @@
 name: v2
 on:
   push:
-    branches: ['phase1/**', 'phase2/**', 'v2/**']
+    branches: [master, 'phase1/**', 'phase2/**', 'v2/**']
     paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', 'testing/macros/**', '.github/workflows/v2.yml']
   pull_request:
     paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', 'testing/macros/**', '.github/workflows/v2.yml']
