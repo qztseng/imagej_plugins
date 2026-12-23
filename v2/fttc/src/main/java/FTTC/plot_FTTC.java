@@ -61,6 +61,7 @@ public class plot_FTTC implements PlugIn {
             data = load2DArrayFromFile(pathname[0] + pathname[1]);
         } catch (Exception e) {
             IJ.error(e.getMessage());
+            return;
         }
 
         /*load the lut*/
@@ -539,8 +540,6 @@ public class plot_FTTC implements PlugIn {
         String line;
         int row = 0;
         double[][] matrix;
-        NumberFormat nf = NumberFormat.getInstance(Locale.US);	// PIV files always use a decimal point
-        nf.setGroupingUsed(false);
 
 
         try {
@@ -555,7 +554,7 @@ public class plot_FTTC implements PlugIn {
             r.close();
         } catch (Exception e) {
             //IJ.error(e.getMessage());
-            throw new Exception("Unsupported file format.");
+            throw new Exception("The file cannot be read.");
         }
 
         matrix = new double[row][5];
@@ -569,13 +568,13 @@ public class plot_FTTC implements PlugIn {
             if (cell.length>4){
                 for (int i = 0; i < 5; i++) {
                     //matrix[counter][i] = Double.parseDouble(cell[i]);
-                    matrix[counter][i] = nf.parse(cell[i]).doubleValue();
+                    matrix[counter][i] = FTTC_.number(cell[i]);
                 }
                 counter++;
             }else if (cell.length==4){
                 for (int i = 0; i < 4; i++) {
                     //matrix[counter][i] = Double.parseDouble(cell[i]);
-                    matrix[counter][i] = (Double)nf.parse(cell[i]).doubleValue();
+                    matrix[counter][i] = FTTC_.number(cell[i]);
                 }
                 matrix[counter][4] = Math.sqrt(matrix[counter][2]*matrix[counter][2]+matrix[counter][3]*matrix[counter][3]);
                 counter++;

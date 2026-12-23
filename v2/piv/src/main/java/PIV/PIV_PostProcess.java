@@ -108,13 +108,13 @@ public class PIV_PostProcess implements PlugIn {
             for (String l; (l = r.readLine()) != null; ) {
                 l = l.trim();
                 if (l.isEmpty()) continue;
-                String[] c = l.split("[\\s,;]+");
+                String[] c = l.split("\\s+");
                 if (rows.isEmpty()) d.columns = c.length;
                 if (c.length < 4 || c.length != d.columns) throw new IOException("not a PIV file (line " + (rows.size() + 1) + " has " + c.length + " columns)");
                 double[] v = new double[Math.max(16, c.length)];
                 for (int i = 0; i < c.length; i++) try {
-                    v[i] = c[i].equals("\uFFFD") || c[i].equals("?") ? Double.NaN : Double.parseDouble(c[i]);
-                } catch (NumberFormatException e) { throw new IOException("not a PIV file (line " + (rows.size() + 1) + ": \"" + c[i] + "\")"); }
+                    v[i] = plot_.number(c[i]);
+                } catch (Exception e) { throw new IOException("not a PIV file (line " + (rows.size() + 1) + ": \"" + c[i] + "\")"); }
                 if (c.length == 4) v[4] = Math.sqrt(v[2] * v[2] + v[3] * v[3]);
                 rows.add(v);
             }

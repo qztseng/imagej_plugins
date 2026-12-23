@@ -99,5 +99,24 @@ if (wanted("match")) {
 	ok = false; if (indexOf(getInfo("log"), "No match above") >= 0) ok = true; check("match: nothing found, with log", ok);
 	close("*"); run("Clear Results");
 }
+if (wanted("fttc")) {
+	nx = 16; ny = 12; random("seed", 3); u = newArray(nx * ny); v = newArray(nx * ny);
+	for (i = 0; i < nx * ny; i++) { u[i] = random - 0.5; v[i] = random - 0.5; }
+	d = out + "f" + File.separator; File.makeDirectory(d); f = ""; g = "";
+	for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) {
+		p = "" + (24 + 16 * x) + " " + (24 + 16 * y) + " "; i = y * nx + x; k = y * nx + (nx - x) % nx;
+		l = p + d2s(u[i], 6) + " " + d2s(v[i], 6); f += l + "\n"; g += p + d2s(-u[k], 6) + " " + d2s(v[k], 6) + "\n";
+	}
+	File.saveString(f, d + "a.txt"); File.saveString(g, d + "m.txt"); File.saveString(replace(f, "\\.", ","), d + "c.txt");
+	n = newArray("a", "m", "c");
+	for (i = 0; i < 3; i++) run("FTTC ", "pixel=0.1 poisson=0.5 young's=5000 regularization=0.000000001 select=[" + d + n[i] + ".txt]");
+	a1 = column(d + "Traction_a.txt", 2); m1 = column(d + "Traction_m.txt", 2); worstT = 0; big = 0;
+	for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) { e = abs(a1[y * nx + x] + m1[y * nx + (nx - x) % nx]); if (!(e <= worstT)) worstT = e; big = maxOf(big, abs(a1[y * nx + x])); }
+	ok = false; if (worstT < 1e-6 * big) ok = true;
+	check("fttc: a mirrored field gives the mirrored traction (" + worstT / big + ")", ok);
+	ok = false; if (File.openAsString(d + "Traction_a.txt") == File.openAsString(d + "Traction_c.txt")) ok = true;
+	check("fttc: a file with decimal commas gives the same", ok);
+	close("*");
+}
 File.append("DONE, " + fails + " failed", report);
 run("Quit");

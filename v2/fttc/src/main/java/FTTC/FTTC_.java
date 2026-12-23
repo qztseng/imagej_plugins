@@ -52,7 +52,8 @@ public class FTTC_ implements PlugIn {
             disXY = loadMatrixFromFile(dir + file, 4);
             //disXY is a 2D array with each row correspond to each vector, 4 columns correspond to x,y,dx,dy
         } catch (Exception e) {
-            IJ.error(e.getMessage());
+            IJ.error("FTTC", "Cannot read " + dir + file + "\n" + e.getMessage());
+            return;
         }
 
         dim = plot_FTTC.getDimensions(disXY);
@@ -281,8 +282,6 @@ public class FTTC_ implements PlugIn {
         String line;
         int row = 0;
         double[][] matrix;
-        NumberFormat nf = NumberFormat.getInstance(Locale.US);	// PIV files always use a decimal point
-        nf.setGroupingUsed(false);
 
 
         try {
@@ -311,13 +310,28 @@ public class FTTC_ implements PlugIn {
                 throw new Exception("Uncompatible data format");
             }else{
                 for (int i = 0; i < col; i++) {
-                    matrix[counter][i] = (Double)nf.parse(cell[i]).doubleValue();
+                    matrix[counter][i] = number(cell[i]);
                 }
                 counter++;
             }
         }
 
         return matrix;
+    }
+
+    /**
+     * Reads a number whatever computer wrote it: 0.5, 1,234.5 (version 1 wrote group separators) or, from a computer
+     * set to a decimal comma, 0,5 and 1.234,5.
+     */
+    static double number(String s) throws Exception {
+        if (s.equals("\uFFFD") || s.equals("?")) return Double.NaN;       // not-a-number as written by Java 8
+        int comma = s.lastIndexOf(','), point = s.lastIndexOf('.');
+        if (comma >= 0) s = comma > point ? s.replace(".", "").replace(',', '.') : s.replace(",", "");
+        try {
+            return Double.parseDouble(s);
+        } catch (NumberFormatException e) {
+            throw new Exception("Not a number in the file: " + s);
+        }
     }
 
     static public double[][] paddingZero(double[][] matrix, int sizeX, int sizeY) throws Exception {
@@ -531,7 +545,8 @@ public class FTTC_ implements PlugIn {
     }
 
        static public StringBuffer generatePIVToPrint(double[][] data) {
-        NumberFormat nf = NumberFormat.getInstance();
+        NumberFormat nf = NumberFormat.getInstance(Locale.US);     // the same file on every computer
+        nf.setGroupingUsed(false);
         nf.setMaximumFractionDigits(12);
         nf.setMinimumFractionDigits(12);
 
@@ -550,7 +565,8 @@ public class FTTC_ implements PlugIn {
 
 
     static public StringBuffer generateArrayToPrint(double[] data) {
-        NumberFormat nf = NumberFormat.getInstance();
+        NumberFormat nf = NumberFormat.getInstance(Locale.US);     // the same file on every computer
+        nf.setGroupingUsed(false);
         nf.setMaximumFractionDigits(12);
         nf.setMinimumFractionDigits(12);
 
