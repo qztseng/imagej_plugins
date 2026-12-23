@@ -823,6 +823,10 @@ public class iterative_PIV implements PlugInFilter {
 //                }else{
 //                    edge = edgeUser;
 //                }
+                if (xc) {       // at the image border the window could not move by the full pre-shift: use the real distance
+                    shiftX = xStart - refXStart;
+                    shiftY = yStart - refYStart;
+                }
 
                 /*perform the cross-correlation or the normalized cross-correlation between the two window */
                 if (xc) { //use conventional cross-correlation instead of template matching

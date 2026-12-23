@@ -70,6 +70,9 @@
   otherwise. Before, the first pass decided for all, and the other passes could return zeros. A search window larger
   than the image gives a message.
 
+- **PIV, cross-correlation, near the image border:** where the window could not move as far as the previous pass asked,
+  the difference was added to the result. In a test with a shift of 40 pixels, border vectors were wrong by 24.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
