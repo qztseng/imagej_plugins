@@ -56,6 +56,10 @@ These come from the new calculation code. Intended corrections follow in the nex
   macros in any of the documented spellings.
 - **Template Matching:** the best match is right even if all scores are negative. Colour images, a template larger than
   the image, and multiple matching without a result give a message instead of an error.
+- **8-bit images with changed Brightness/Contrast:** Template Matching, Align slices, PIV with the template-matching
+  methods and adaptive threshold used the displayed grey values. They now always use the stored pixel values, as they
+  already did for 16-bit and 32-bit images. To work on the adjusted values, click Apply in the Brightness/Contrast
+  window first, which changes the pixels. Images whose contrast was not changed give the same results as before.
 - **FTTC on grids with an even number of columns or rows:** the correction for the highest frequency was applied one
   position too far. On the test data the tractions change by 0.06 to 0.4% (rms) with regularisation and by 5% without.
   Grids with odd numbers are unchanged.
@@ -78,8 +82,6 @@ These come from the new calculation code. Intended corrections follow in the nex
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
-- For 8-bit images, template matching, Align slices, PIV and adaptive threshold work on the displayed grey values: a
-  changed display range (Brightness/Contrast) changes the result. Reset it first if that is not wanted.
 
 ### Packaging
 - Each plugin is one jar in `plugins/`. Remove version 1's files first, including `adaptiveThr_.class` and

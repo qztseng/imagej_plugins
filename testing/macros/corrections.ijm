@@ -135,5 +135,33 @@ if (wanted("piv")) {
 	}
 	close("*"); run("Clear Results");
 }
+if (wanted("contrast")) {
+	// changing Brightness/Contrast must not change any result; clicking Apply changes the pixels, and then it does
+	texture(600, 512); setMinAndMax(0.3, 0.7); run("8-bit"); rename("big");
+	lo = newArray(0, 90, 90); hi = newArray(255, 140, 140);
+	sum = newArray(3); score = newArray(3); al = newArray(3); f = newArray(3);
+	for (k = 0; k < 3; k++) {		// 0: as it is, 1: contrast changed, 2: changed and applied
+		piece("t", 100, 100, 200, 160); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT");
+		run("Duplicate...", "title=t2"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		run("adaptiveThr ", "using=Mean from=15 then=0"); getHistogram(v, h, 256); sum[k] = h[255]; close("t2");
+		selectWindow("t"); run("Duplicate...", "title=t3"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		makeRectangle(47, 61, 30, 24); run("Duplicate...", "title=tpl"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		selectWindow("t3"); run("Select None");
+		run("cvMatch_Template...", "image=t3 method=[Normalized correlation coefficient] template=tpl show output tolerence=0.1 threshold=0");
+		selectWindow("Match result"); getStatistics(n, score[k]);
+		close("Match result"); close("tpl"); close("t3"); close("t");
+		for (j = 0; j < 2; j++) { piece("q" + j, 60 - 7 * j, 0, 512, 512); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT"); }
+		run("Images to Stack", "name=qs title=q use"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax(); run("Clear Results");
+		run("iterative PIV(Basic)...", "piv1=128 piv2=64 piv3=0 correlation=0.6 save=[" + out + "c" + k + ".txt]");
+		f[k] = File.openAsString(out + "c" + k + ".txt"); close("Scale*"); close("qs_*"); selectWindow("qs"); run("Clear Results");
+		run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=true itpmethod=0 ref.slice=1 show=true");
+		al[k] = getResult("dX", 0); close("qs"); run("Clear Results");
+	}
+	ok = false; if (sum[1] == sum[0] && sum[2] != sum[0]) ok = true; check("contrast: adaptive threshold (" + sum[0] + " " + sum[1] + " " + sum[2] + ")", ok);
+	ok = false; if (score[1] == score[0] && score[2] != score[0]) ok = true; check("contrast: template matching (" + score[0] + " " + score[1] + " " + score[2] + ")", ok);
+	ok = false; if (f[1] == f[0] && f[2] != f[0]) ok = true; check("contrast: PIV", ok);
+	ok = false; if (al[1] == al[0] && al[2] != al[0]) ok = true; check("contrast: align (" + al[0] + " " + al[1] + " " + al[2] + ")", ok);
+	close("*");
+}
 File.append("DONE, " + fails + " failed", report);
 run("Quit");

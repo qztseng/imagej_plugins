@@ -201,7 +201,6 @@ public class adaptiveThr_ implements ExtendedPlugInFilter, DialogListener {
         for (int i = 1; i <= n; i++) {
             IJ.showProgress(i, n);
             ImageProcessor ip = stack.getProcessor(i);
-            ip.setMinAndMax(imp.getDisplayRangeMin(), imp.getDisplayRangeMax());      // as for a single slice
             ByteProcessor mask = AdaptiveThreshold.apply(ip, method, bSize, param1);
             if (output) masks.addSlice(stack.getSliceLabel(i), mask);
             else stack.setPixels(mask.getPixels(), i);

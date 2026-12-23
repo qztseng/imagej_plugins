@@ -9,7 +9,8 @@ Limits (reasons in v2/CHANGELOG.md):
   match     within 5e-5, un-normalised methods relative to |template sum| x image maximum;
             method 5 on the low-contrast images is not compared: OpenCV is wrong there (checked in GoldenTest)
 Results that version 2 corrects on purpose are compared with corrected.zip, recorded from version 2 and checked against
-known answers by testing/macros/corrections.ijm. For focus: same slices in ascending order; variances as before (8/16 bit).
+known answers by testing/macros/corrections.ijm. Images with a changed display range are compared with what version 1 gave
+for the same pixels without it (UNCHANGED). For focus: same slices in ascending order; variances as before (8/16 bit).
 """
 import array, os, sys, zipfile
 A, B = sys.argv[1:3]; groups = sys.argv[3:] or "match adapt align piv piv_options fttc focus".split()
@@ -40,6 +41,9 @@ def text_diff(p, q, cols=None):
 corrected = zipfile.ZipFile(os.path.join(A, "corrected.zip"))
 GONE = {"ncc3_16bit/in_PIV3_None_disp.txt"}     # version 1 ran a test although the macro said postprocessing=None
 
+UNCHANGED = {"match/display_range_50_150/8bit/method%d.f32" % m: "textured/8bit/method%d.f32" % m for m in range(6)}
+UNCHANGED["adapt/gradient/display_range_50_150.u8"] = "gradient/mean_b15_c0.u8"
+
 for g in groups:
     a, b = (zipfile.ZipFile(os.path.join(d, g + ".zip")) for d in (A, B))
     if sorted(set(a.namelist()) - GONE) != sorted(b.namelist()): bad.append(g + ": different list of outputs")
@@ -55,6 +59,7 @@ for g in groups:
             continue
         if g + "/" + n in corrected.namelist():
             ref = zipfile.ZipFile(os.path.join(A, "corrected.zip")); n = g + "/" + n; kind += " corrected"
+        n = UNCHANGED.get(g + "/" + n, n)
         if n.endswith(".txt"):
             cols = None; limit = 1e-9
             if g == "align" and n.endswith("shifts.txt"): limit = 1e-3

@@ -4,8 +4,6 @@ import ij.process.ByteProcessor;
 import ij.process.FloatProcessor;
 import ij.process.ImageProcessor;
 import ij.process.ShortProcessor;
-import java.awt.image.BufferedImage;
-import java.awt.image.Raster;
 import java.util.Arrays;
 
 /**
@@ -19,7 +17,8 @@ public final class TemplateMatcher {
 
     private TemplateMatcher() { }
 
-    /** Result size is (image - template + 1). Both images must have the same bit depth (8, 16 or 32). */
+    /** Result size is (image - template + 1). Both images must have the same bit depth (8, 16 or 32).
+     *  The stored pixel values are used; display range and lookup table have no influence. */
     public static FloatProcessor match(ImageProcessor image, ImageProcessor template, int method) {
         if (image.getBitDepth() != template.getBitDepth())
             throw new IllegalArgumentException("Image and template need to have the same bit depth");
@@ -28,24 +27,10 @@ public final class TemplateMatcher {
         return new FloatProcessor(w - tw + 1, h - th + 1, match(pixels(image), w, h, pixels(template), tw, th, method), null);
     }
 
-    /** 8-bit pixels as version 1 saw them: through getBufferedImage(), so a changed display range is applied. */
-    static byte[] displayed8bit(ImageProcessor ip) {
-        BufferedImage bi = ip.getBufferedImage();
-        Raster r = bi.getRaster();
-        int w = ip.getWidth(), h = ip.getHeight();
-        byte[] b = new byte[w * h];
-        int[] line = new int[w];
-        for (int y = 0; y < h; y++) {
-            r.getSamples(0, y, w, 1, 0, line);
-            for (int x = 0; x < w; x++) b[y * w + x] = (byte) line[x];
-        }
-        return b;
-    }
-
     private static float[] pixels(ImageProcessor ip) {
         float[] f;
         if (ip instanceof ByteProcessor) {
-            byte[] b = displayed8bit(ip);
+            byte[] b = (byte[]) ip.getPixels();
             f = new float[b.length];
             for (int i = 0; i < f.length; i++) f[i] = b[i] & 255;
         } else if (ip instanceof ShortProcessor) {

@@ -172,7 +172,7 @@ public class Phase0_Golden implements PlugIn {
             if (b == 16) { r.multiply(150); rt.multiply(150); }
             all("sample", b, r, rt);
         }
-        // the 8-bit path goes through getBufferedImage(), so display settings can leak into the result
+        // version 1 read 8-bit pixels through getBufferedImage(), so display settings leaked into the result
         ImageProcessor c = make(tex, 120, 8, 20, 200); c.setMinAndMax(50, 150);
         all("display_range_50_150", 8, c, cut(c, 41, 37, 32, 24));
         ImageProcessor inv = make(tex, 120, 8, 20, 200); inv.invertLut();

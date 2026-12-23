@@ -43,8 +43,12 @@ public class GoldenTest {
             String base = f[0].substring(0, k);
             int m = f[0].charAt(k + 7) - '0';
             ImageProcessor im = load(z, idx.get(base + "/image")), tp = load(z, idx.get(base + "/template"));
-            if (base.startsWith("display_range_50_150")) { im.setMinAndMax(50, 150); tp.setMinAndMax(50, 150); }
-            float[] want = (float[]) load(z, f).getPixels(), got = (float[]) TemplateMatcher.match(im, tp, m).getPixels();
+            String ref = f[0];
+            if (base.startsWith("display_range_50_150")) {      // must not matter: same pixels, and so same result, as "textured"
+                im.setMinAndMax(50, 150); tp.setMinAndMax(50, 150);
+                ref = ref.replace("display_range_50_150", "textured");
+            }
+            float[] want = (float[]) load(z, idx.get(ref)).getPixels(), got = (float[]) TemplateMatcher.match(im, tp, m).getPixels();
             assertEquals(want.length, got.length);
             // un-normalised values are judged against the size of the terms they are computed from
             double scale = 1;

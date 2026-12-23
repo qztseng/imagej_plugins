@@ -11,11 +11,12 @@ public final class AdaptiveThreshold {
 
     private AdaptiveThreshold() { }
 
-    /** Pixels brighter than (local average - c) become 255, all others 0. blockSize must be odd and at least 3. */
+    /** Pixels brighter than (local average - c) become 255, all others 0. blockSize must be odd and at least 3.
+     *  8-bit images only; the stored pixel values are used, not the displayed ones. */
     public static ByteProcessor apply(ImageProcessor ip, int method, int blockSize, double c) {
         if (blockSize < 3 || blockSize % 2 == 0) throw new IllegalArgumentException("Block size must be odd and at least 3");
         int w = ip.getWidth(), h = ip.getHeight();
-        return new ByteProcessor(w, h, apply(TemplateMatcher.displayed8bit(ip), w, h, method, blockSize, c), null);
+        return new ByteProcessor(w, h, apply((byte[]) ip.getPixels(), w, h, method, blockSize, c), null);
     }
 
     static byte[] apply(byte[] a, int w, int h, int method, int n, double c) {
