@@ -37,7 +37,7 @@ def text_diff(p, q, cols=None):
 
 for g in groups:
     a, b = (zipfile.ZipFile(os.path.join(d, g + ".zip")) for d in (A, B))
-    if a.namelist() != b.namelist(): bad.append(g + ": different list of outputs")
+    if sorted(a.namelist()) != sorted(b.namelist()): bad.append(g + ": different list of outputs")
     for n in a.namelist():
         if n not in b.namelist(): continue
         count += 1; limit = 0; kind = g

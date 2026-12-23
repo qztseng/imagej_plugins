@@ -1,12 +1,12 @@
 # Builds version 2 with its unit tests, then runs every plugin inside real Fiji installs that contain nothing but
-# the new jars, and checks the results against version 1's recorded outputs.
+# the new jars, checks the results against version 1's recorded outputs, and writes and re-reads movies.
 name: v2
 on:
   push:
     branches: ['phase1/**', 'phase2/**', 'v2/**']
-    paths: ['v2/**', 'testing/golden/**', '.github/workflows/v2.yml']
+    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', '.github/workflows/v2.yml']
   pull_request:
-    paths: ['v2/**', 'testing/golden/**', '.github/workflows/v2.yml']
+    paths: ['v2/**', 'testing/golden/**', 'testing/movie/**', '.github/workflows/v2.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -71,7 +71,12 @@ jobs:
         run: |
           py=$(command -v python3 || command -v python)
           "$py" testing/golden/check.py testing/golden/reference recorded | tee check.txt; rc=${PIPESTATUS[0]}
-          { grep -h GOLDEN work/*.log | head -1; echo '```'; cat check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
+          { grep -h GOLDEN recorded/*.status; echo '```'; cat check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
+      - name: Movie round trips
+        if: always()
+        run: |
+          WORK="$PWD/mwork" testing/movie/run-in-fiji.sh "$(ls -d "$PWD"/pristine/Fiji*)" jars/SaveAsMovie_.jar movie | tee movie.txt; rc=${PIPESTATUS[0]}
+          { echo '```'; cat movie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "recorded-${{ matrix.name }}", path: "recorded\nwork/*.log\ncheck.txt"}
+        with: {name: "recorded-${{ matrix.name }}", path: "recorded\nwork/*.log\ncheck.txt\nmovie"}

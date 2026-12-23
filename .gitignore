@@ -4,3 +4,4 @@ testing/phase0/work/
 testing/golden/work/
 .attach_pid*
 v2/**/target/
+testing/movie/work/

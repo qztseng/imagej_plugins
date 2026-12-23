@@ -1,0 +1,22 @@
+# Temporary: repeats PIV on Windows to find an intermittent failure.
+name: v2-stress
+on: {push: {branches: ['phase1/**'], paths: ['.github/workflows/v2-stress.yml']}}
+permissions: {contents: read}
+jobs:
+  piv:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy: {fail-fast: false, matrix: {set: [stable, latest]}}
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: zulu, java-version: '8'}
+      - uses: actions/cache/restore@v4
+        with: {path: fiji.zip, key: "fiji-20261223-windows-x64-${{ matrix.set }}", fail-on-cache-miss: true}
+      - run: |
+          (cd v2 && mvn -q -B -ntp package -DskipTests); mkdir pristine; 7z x -bso0 -bsp0 -opristine fiji.zip
+          export PLUGIN_JARS=$(ls "$PWD"/v2/*/target/*.jar | grep -vE 'original-|core/' | tr '\n' ' '); src=$(ls -d "$PWD"/pristine/Fiji*)
+          for i in 1 2 3 4; do pids=
+            for k in 1 2 3; do WORK="$PWD/w$k" GROUPS_ONLY=piv PIV_INPUT="$PWD/testing/golden/reference" testing/golden/record-in-fiji.sh "$src" out$i$k 2>&1 | grep -A25 -E 'FAILED|GOLDEN OK piv' & done; wait; done

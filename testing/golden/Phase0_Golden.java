@@ -50,12 +50,21 @@ public class Phase0_Golden implements PlugIn {
         go(Macro.getValue(o, "group", ""), Macro.getValue(o, "samples", ""), Macro.getValue(o, "out", ""));
     }
 
+    static String trace(Throwable t) { StringWriter w = new StringWriter(); t.printStackTrace(new PrintWriter(w)); return w.toString(); }
+
+    /** Fiji's Windows launcher shows no output, so the result also goes to a file. */
+    static void status(String group, String text) {
+        System.out.println(text); System.out.flush();
+        try { PrintWriter w = new PrintWriter(new File(out, group + ".status"), "UTF-8"); w.println(text); w.close(); } catch (IOException e) { e.printStackTrace(); }
+    }
+
     static void go(String group, String s, String o) {
+        final String g = group;
         int rc = 1;
         try {
             samples = new File(s); out = new File(o); out.mkdirs();
             IJ.setExceptionHandler(new IJ.ExceptionHandler() {
-                public void handle(Throwable t) { t.printStackTrace(); Runtime.getRuntime().halt(3); }
+                public void handle(Throwable t) { status(g, "GOLDEN FAILED " + g + "\n" + trace(t)); Runtime.getRuntime().halt(3); }
             });
             zip = new ZipOutputStream(new FileOutputStream(new File(out, group + ".zip")));
             tsv = new PrintWriter(new OutputStreamWriter(new FileOutputStream(new File(out, group + ".tsv")), "UTF-8"));
@@ -68,10 +77,9 @@ public class Phase0_Golden implements PlugIn {
             else if (group.equals("focus")) focus();
             else throw new IllegalArgumentException(group);
             zip.close(); tsv.close();
-            System.out.println("GOLDEN OK " + group + " java=" + System.getProperty("java.version") + " ij=" + IJ.getFullVersion() + " os=" + System.getProperty("os.name") + "/" + System.getProperty("os.arch"));
+            status(group, "GOLDEN OK " + group + " java=" + System.getProperty("java.version") + " ij=" + IJ.getFullVersion() + " os=" + System.getProperty("os.name") + "/" + System.getProperty("os.arch"));
             rc = 0;
-        } catch (Throwable t) { t.printStackTrace(); }
-        System.out.flush();
+        } catch (Throwable t) { status(group, "GOLDEN FAILED " + group + "\n" + trace(t)); }
         Runtime.getRuntime().halt(rc);
     }
 
