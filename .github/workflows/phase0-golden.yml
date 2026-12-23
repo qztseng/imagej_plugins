@@ -1,0 +1,34 @@
+# Records the golden outputs with the unmodified plugins on other platforms and compares them with the
+# committed Linux recording. Shows how much OpenCV 4.0.1 itself varies between platforms.
+name: phase0-golden
+on:
+  push:
+    branches: ['phase0/**']
+    paths: ['testing/golden/**', '.github/workflows/phase0-golden.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: {os: [ubuntu-24.04, windows-2022, macos-15-intel]}
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: zulu, java-version: '8', architecture: x64}
+      - name: Record and compare
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get -qq update; sudo apt-get -qq install -y xvfb >/dev/null; fi
+          curl -fsSL --retry 3 -o ij.jar https://repo1.maven.org/maven2/net/imagej/ij/1.54p/ij-1.54p.jar
+          testing/golden/record.sh ij.jar recorded || { tail -n 30 testing/golden/work/*.log; exit 1; }
+          py=$(command -v python3 || command -v python)
+          "$py" testing/golden/compare.py testing/golden/reference recorded | tee compare.txt
+          { echo '```'; cat compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "golden-${{ matrix.os }}", path: "recorded\ncompare.txt"}
