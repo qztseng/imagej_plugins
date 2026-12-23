@@ -33,6 +33,9 @@ run("Post-process saved PIV...", "input=[/data/piv] output=[/data/filtered] dyna
 | `dynamic_mean_test` | off | with `c1` (3 pixels) and `c2` (1 x standard deviation) |
 | `repeat` | 1 | how often the chosen tests run |
 
+In macros, give every window size, as the macro recorder does. A size that is left out keeps the value last used in
+this ImageJ session, for example the search windows (`sw1`, `sw2`, `sw3`) of an earlier Advanced PIV.
+
 What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## Build
