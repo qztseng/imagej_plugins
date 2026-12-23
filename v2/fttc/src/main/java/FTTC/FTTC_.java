@@ -281,7 +281,8 @@ public class FTTC_ implements PlugIn {
         String line;
         int row = 0;
         double[][] matrix;
-        NumberFormat nf = NumberFormat.getInstance();
+        NumberFormat nf = NumberFormat.getInstance(Locale.US);	// PIV files always use a decimal point
+        nf.setGroupingUsed(false);
 
 
         try {
