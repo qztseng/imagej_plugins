@@ -13,8 +13,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-java@v4
         with: {distribution: zulu, java-version: '8'}
-      - uses: actions/cache/restore@v4
-        with: {path: fiji.zip, key: "fiji-20261223-windows-x64-${{ matrix.set }}", fail-on-cache-miss: true}
+      - run: curl -fsSL --retry 4 -o fiji.zip https://downloads.imagej.net/fiji/${{ matrix.set }}/fiji-${{ matrix.set }}-win64-jdk.zip
       - run: |
           (cd v2 && mvn -q -B -ntp package -DskipTests); mkdir pristine; 7z x -bso0 -bsp0 -opristine fiji.zip
           export PLUGIN_JARS=$(ls "$PWD"/v2/*/target/*.jar | grep -vE 'original-|core/' | tr '\n' ' '); src=$(ls -d "$PWD"/pristine/Fiji*)
