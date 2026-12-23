@@ -14,6 +14,8 @@ fi
 echo 'a = split(getArgument(), "|"); run("Phase0 Golden", "group="+a[0]+" samples=["+a[1]+"] out=["+a[2]+"]");' > "$W/golden.ijm"
 lim() { if command -v timeout >/dev/null; then timeout -k 5 "$@"; else perl -e 'alarm shift; exec @ARGV' "$@"; fi; }
 run() { F="$W/fiji-$1"; rm -rf "$F"; cp -R "$src" "$F"; cp $PLUGIN_JARS "$RECORDER" "$F/plugins/"; rm -f "$out/$1.status"; X=; [ "$(uname -s)" = Linux ] && X="xvfb-run -a"
+  # ImageJ finds a running copy through a file in the temp folder and would hand it this macro (always on Macs, default on Windows)
+  t="$W/tmp-$1"; mkdir -p "$t"; [ -n "$SHARED_TMP" ] || export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$(n "$t")"
   # not from a folder whose name ends in "plugins": ImageJ would take it as its plugins folder
   (cd "$F" && lim 240 $X "$F/fiji" -macro "$(n "$W/golden.ijm")" "$1|$(n "$W/samples")|$(n "$out")" > "$W/$1.log" 2>&1)
   if grep "GOLDEN OK" "$out/$1.status"; then rm -rf "$F"; else echo "FAILED $1"; cat "$out/$1.status"; tail -30 "$W/$1.log"; return 1; fi; }

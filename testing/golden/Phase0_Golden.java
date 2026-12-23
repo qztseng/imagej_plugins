@@ -339,8 +339,10 @@ public class Phase0_Golden implements PlugIn {
                 ImagePlus imp = new ImagePlus("t", st.duplicate());
                 imp.show();
                 IJ.run(imp, "Find focused slices", o + " log");
-                ImagePlus r = WindowManager.getCurrentImage();
-                if (r == imp) throw new RuntimeException("no output");
+                ImagePlus r = null;    // by title: which window is current depends on the window system's timing
+                int[] ids = WindowManager.getIDList();
+                if (ids != null) for (int id : ids) if (WindowManager.getImage(id).getTitle().startsWith("Focused slices")) r = WindowManager.getImage(id);
+                if (r == null) throw new RuntimeException("no output");
                 StringBuilder sb = new StringBuilder();
                 for (int i = 1; i <= r.getStackSize(); i++) sb.append(r.getStack().getSliceLabel(i)).append(' ');
                 ResultsTable t = ResultsTable.getResultsTable("Find_Focus");
