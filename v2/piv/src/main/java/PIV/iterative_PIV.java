@@ -146,6 +146,8 @@ public class iterative_PIV implements PlugInFilter {
             }
 
             /*plot the PIV*/
+            xc = winS == sW;        // each pass on its own: equal sizes mean conventional cross-correlation
+
             //sb = generatePIVToPrint(PIVdata);
             //write2File(dir, title +"_PIVtemp1.txt", sb.toString());
             //IJ.log("after");
@@ -648,11 +650,12 @@ public class iterative_PIV implements PlugInFilter {
 
     private boolean checkParams(){
 
-        //first check if we are doing NCC or CC
-        if(winS1 == sW1){
-            xc = true;
-        }else{
-            xc = false;
+        for (int p = 1; p <= nPass; p++) {
+            int s = p == 1 ? sW1 : p == 2 ? sW2 : sW3;
+            if (s > width || s > height) {
+                IJ.error("The search window of pass " + p + " (" + s + " pixels) is larger than the image");
+                return false;
+            }
         }
         if(xc == true && !powerOf2Size(winS1)){
                 IJ.error("PIV using conventional cross-correlation need the window size to be power of 2");
@@ -671,7 +674,7 @@ public class iterative_PIV implements PlugInFilter {
                 IJ.error("Interrogation window of second pass should be smaller than that of first pass");
                 return false;
             }
-            if(xc == true && !powerOf2Size(winS2)){
+            if(winS2 == sW2 && !powerOf2Size(winS2)){
                 IJ.error("PIV using conventional cross-correlation need the window size to be power of 2");
                 return false;
             }
@@ -688,7 +691,7 @@ public class iterative_PIV implements PlugInFilter {
                 IJ.error("Interrogation window of third pass should be smaller than that of second pass");
                 return false;
             }
-            if(xc == true && !powerOf2Size(winS3)){
+            if(winS3 == sW3 && !powerOf2Size(winS3)){
                 IJ.error("PIV using conventional cross-correlation need the window size to be power of 2");
                 return false;
             }

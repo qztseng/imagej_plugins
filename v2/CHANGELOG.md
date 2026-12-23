@@ -66,6 +66,10 @@
 - **FTTC and PIV files on computers with a decimal comma:** files are always written with a decimal point and without
   separators for thousands, and read correctly in both notations. The plugins stop if a file cannot be read.
 
+- **PIV with mixed settings:** each pass uses cross-correlation if its two window sizes are equal, and template matching
+  otherwise. Before, the first pass decided for all, and the other passes could return zeros. A search window larger
+  than the image gives a message.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
