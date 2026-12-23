@@ -72,6 +72,8 @@ These come from the new calculation code. Intended corrections follow in the nex
 - PIV no longer clears the Results table.
 - **Movie import:** frames of the sound track were counted as pictures, so movies with sound came in incomplete, and the
   wrong range was imported. File names without an extension work, Cancel cancels, and unreadable frames are logged.
+- **Saving a movie with reduced memory use:** some frames could show the slice before, because the plugin stepped through
+  the image window, which updates in the background. It no longer uses the window.
 
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In

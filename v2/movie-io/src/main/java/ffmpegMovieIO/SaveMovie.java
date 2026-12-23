@@ -113,16 +113,18 @@ public class SaveMovie implements PlugInFilter {
         
         if(speed){
             try {
+                ImagePlus view = view(imp1);
                 recorder.start();
                 
                 for (int i = 1; i <= frames; i++) {
                     IJ.showStatus("saving movie...");
                     IJ.showProgress(i+1, frames);
-                    if(zSerie)          {imp1.setZ(i);}
-                    else if (tSerie)    {imp1.setT(i);}
-                    else                {imp1.setC(i);}
+                    if(zSerie)          {view.setZ(i);}
+                    else if (tSerie)    {view.setT(i);}
+                    else                {view.setC(i);}
 
-                    bi = (imp1.flatten()).getBufferedImage();
+                    view.updateImage();     // without a window, ImageJ would keep the picture of the first slice
+                    bi = (view.flatten()).getBufferedImage();
                     recorder.record(new Java2DFrameConverter().convert(bi), AV_PIX_FMT_ARGB);   //BGRA
                     bi.flush();
                 }
@@ -337,7 +339,25 @@ public class SaveMovie implements PlugInFilter {
         
         run("");
     }
-    
-  
-    
+
+    /**
+     * The same stack without a window. Stepping through the window itself is not reliable: it changes slices in the
+     * background, so a frame could show another slice.
+     */
+    private static ImagePlus view(ImagePlus imp) {
+        ImagePlus v = imp.createImagePlus();
+        v.setStack(imp.getStack(), imp.getNChannels(), imp.getNSlices(), imp.getNFrames());
+        if (imp.isComposite()) {
+            CompositeImage from = (CompositeImage) imp, c = new CompositeImage(v, from.getMode());
+            c.copyLuts(imp);
+            v = c;
+        } else if (imp.getType() != ImagePlus.COLOR_RGB) {
+            v.getProcessor().setColorModel(imp.getProcessor().getColorModel());
+            v.setDisplayRange(imp.getDisplayRangeMin(), imp.getDisplayRangeMax());
+        }
+        v.setPosition(imp.getC(), imp.getZ(), imp.getT());
+        if (!imp.getHideOverlay()) v.setOverlay(imp.getOverlay());
+        v.setRoi(imp.getRoi());
+        return v;
+    }
 }
