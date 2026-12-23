@@ -1,0 +1,46 @@
+# Two follow-up reproductions: hand-copied jars with Fiji 2.14.0's JavaCPP 1.5.8 on Windows (report R7),
+# and Fiji stable in Intel mode (Rosetta) on Apple Silicon (reports R1, R2).
+name: phase0-extra
+on:
+  push:
+    branches: ['phase0/**']
+    paths: ['.github/workflows/phase0-extra.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extra:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: windows-x64-stable, os: windows-2022, zip: fiji-stable-win64-jdk.zip}
+          - {name: macos-arm64-stable, os: macos-15,     zip: fiji-stable-macosx-jdk.zip}
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
+        with: {path: fiji.zip, key: "fiji-20261223-${{ matrix.name }}"}
+      - name: Run
+        run: |
+          [ -f fiji.zip ] || curl -fsSL --retry 4 -o fiji.zip https://downloads.imagej.net/fiji/stable/${{ matrix.zip }}
+          mkdir pristine; if [ "$RUNNER_OS" = Windows ]; then 7z x -bso0 -bsp0 -opristine fiji.zip; else unzip -q fiji.zip -d pristine; fi
+          src=$(ls -d "$PWD"/pristine/Fiji*); L=current/libs_javacv1.4.4_opencv4.0.1; export WORK="$PWD/work"
+          testing/phase0/repro/build-probe.sh "$(ls "$src"/jars/ij-1*.jar)"
+          run() { testing/phase0/repro/scenario.sh "$1" "$src" "${@:2}" 2>&1 | head -c 20000 & }
+          if [ "$RUNNER_OS" = Windows ]; then
+            run win-hand-installed-javacpp-1.5.8 align jar:current/Template_Matching.jar jar:$L/opencv.jar jar:$L/javacv.jar jar:$L/opencv-windows-x86_64.jar core-javacpp:1.5.8
+            run win-hand-installed-javacpp-1.4.4 align jar:current/Template_Matching.jar jar:$L/opencv.jar jar:$L/javacv.jar jar:$L/opencv-windows-x86_64.jar core-javacpp:1.4.4
+          else
+            sed -i '' 's/^arch=.*/arch=x86_64/' "$src/fiji"   # start the Intel launcher; macOS runs it under Rosetta
+            run mac-intel-mode-align align site:Template_Matching
+            run mac-intel-mode-adapt adapt site:adaptiveThreshold
+          fi
+          wait
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "extra-${{ matrix.name }}", path: work/reports}
