@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.qztseng</groupId><artifactId>imagej-plugins</artifactId><version>2.0.0-SNAPSHOT</version></parent>
+  <artifactId>FTTC_</artifactId>
+  <name>FTTC traction force</name>
+  <dependencies>
+    <dependency><groupId>net.imagej</groupId><artifactId>ij</artifactId></dependency>
+    <dependency><groupId>gov.nist.math</groupId><artifactId>jama</artifactId><version>1.0.3</version></dependency>
+    <dependency><groupId>net.sourceforge.jtransforms</groupId><artifactId>jtransforms</artifactId><version>2.4.0</version></dependency>
+  </dependencies>
+  <build><finalName>FTTC_</finalName>
+    <plugins><plugin><artifactId>maven-shade-plugin</artifactId>
+      <executions><execution><phase>package</phase><goals><goal>shade</goal></goals><configuration>
+          <createDependencyReducedPom>false</createDependencyReducedPom>
+          <minimizeJar>true</minimizeJar>
+          <!-- private copies, so that no other plugin's or Fiji's version can clash with them -->
+          <relocations>
+            <relocation><pattern>Jama</pattern><shadedPattern>FTTC.shaded.Jama</shadedPattern></relocation>
+            <relocation><pattern>edu.emory.mathcs</pattern><shadedPattern>FTTC.shaded.edu.emory.mathcs</shadedPattern></relocation>
+          </relocations>
+          <filters><filter><artifact>*:*</artifact><excludes><exclude>META-INF/maven/**</exclude><exclude>META-INF/MANIFEST.MF</exclude></excludes></filter></filters>
+      </configuration></execution></executions>
+    </plugin></plugins>
+  </build>
+</project>
