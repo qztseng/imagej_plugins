@@ -52,7 +52,8 @@ public class FTTC_ implements PlugIn {
             disXY = loadMatrixFromFile(dir + file, 4);
             //disXY is a 2D array with each row correspond to each vector, 4 columns correspond to x,y,dx,dy
         } catch (Exception e) {
-            IJ.error(e.getMessage());
+            IJ.error("FTTC", "Cannot read " + dir + file + "\n" + e.getMessage());
+            return;
         }
 
         dim = plot_FTTC.getDimensions(disXY);
@@ -149,7 +150,7 @@ public class FTTC_ implements PlugIn {
         for (int j = 0; j < Ky.length; j++) {
             for (int i = 0; i < Kx.length; i++) {
                 double k = Math.sqrt(Kx[i] * Kx[i] + Ky[j] * Ky[j]);
-                if (i == (float)nCol / 2 + 1 || j == (float)nRow / 2 + 1) {
+                if ((nCol % 2 == 0 && i == nCol / 2) || (nRow % 2 == 0 && j == nRow / 2)) {
                     // at the nyquist frequency, set the off-diagonal element to zero, see Butler et al. Am J Physil Cell Physiol 2001
                     G.set(0, 1, 0);
                     G.set(1, 0, 0);
@@ -281,8 +282,6 @@ public class FTTC_ implements PlugIn {
         String line;
         int row = 0;
         double[][] matrix;
-        NumberFormat nf = NumberFormat.getInstance(Locale.US);	// PIV files always use a decimal point
-        nf.setGroupingUsed(false);
 
 
         try {
@@ -311,13 +310,28 @@ public class FTTC_ implements PlugIn {
                 throw new Exception("Uncompatible data format");
             }else{
                 for (int i = 0; i < col; i++) {
-                    matrix[counter][i] = (Double)nf.parse(cell[i]).doubleValue();
+                    matrix[counter][i] = number(cell[i]);
                 }
                 counter++;
             }
         }
 
         return matrix;
+    }
+
+    /**
+     * Reads a number whatever computer wrote it: 0.5, 1,234.5 (version 1 wrote group separators) or, from a computer
+     * set to a decimal comma, 0,5 and 1.234,5.
+     */
+    static double number(String s) throws Exception {
+        if (s.equals("\uFFFD") || s.equals("?")) return Double.NaN;       // not-a-number as written by Java 8
+        int comma = s.lastIndexOf(','), point = s.lastIndexOf('.');
+        if (comma >= 0) s = comma > point ? s.replace(".", "").replace(',', '.') : s.replace(",", "");
+        try {
+            return Double.parseDouble(s);
+        } catch (NumberFormatException e) {
+            throw new Exception("Not a number in the file: " + s);
+        }
     }
 
     static public double[][] paddingZero(double[][] matrix, int sizeX, int sizeY) throws Exception {
@@ -524,14 +538,17 @@ public class FTTC_ implements PlugIn {
         if (od.getDirectory() == null || od.getFileName() == null) {
             return false;
         }
-        dir = od.getDirectory();
-        file = od.getFileName();
+        // split again: ImageJ splits a Windows path with both / and \\ in the wrong place
+        java.io.File f = new java.io.File(od.getDirectory() + od.getFileName());
+        dir = f.getParent() + java.io.File.separator;
+        file = f.getName();
 
         return true;
     }
 
        static public StringBuffer generatePIVToPrint(double[][] data) {
-        NumberFormat nf = NumberFormat.getInstance();
+        NumberFormat nf = NumberFormat.getInstance(Locale.US);     // the same file on every computer
+        nf.setGroupingUsed(false);
         nf.setMaximumFractionDigits(12);
         nf.setMinimumFractionDigits(12);
 
@@ -550,7 +567,8 @@ public class FTTC_ implements PlugIn {
 
 
     static public StringBuffer generateArrayToPrint(double[] data) {
-        NumberFormat nf = NumberFormat.getInstance();
+        NumberFormat nf = NumberFormat.getInstance(Locale.US);     // the same file on every computer
+        nf.setGroupingUsed(false);
         nf.setMaximumFractionDigits(12);
         nf.setMinimumFractionDigits(12);
 

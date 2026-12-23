@@ -5,6 +5,7 @@ import ij.process.*;
 import ij.gui.*;
 import ij.plugin.filter.*;
 import ij.measure.ResultsTable;
+import ij.plugin.filter.Analyzer;
 import ij.io.*;
 import java.util.Arrays;
 import java.io.*;
@@ -34,7 +35,6 @@ public class iterative_PIV implements PlugInFilter {
     double[][] PIVdata1, PIVdata, PIVdata0;         //working PIV data
     double[][][] PIV0;          //PIV data from the previous iteration
     
-    int action = 3;
     double noiseNMT1 = 0.2,thrNMT1 = 5, c1DMT = 3, c2DMT = 1;   //parameters for PIV postprocessing
     
     double sdR, meanR;          //pixel statistics of the correlation result image
@@ -49,6 +49,18 @@ public class iterative_PIV implements PlugInFilter {
 
     public void run(ImageProcessor ip) {
 
+        // the peak finder writes into ImageJ's Results table: give it another one, so that the user's results are kept
+        ResultsTable results = ResultsTable.getResultsTable();
+        Analyzer.setResultsTable(new ResultsTable());
+        try {
+            doRun();
+        } finally {
+            Analyzer.setResultsTable(results);
+        }
+    }
+
+    private void doRun() {
+
         int size = imp.getImageStackSize();
         title = imp.getTitle();
         width = imp.getWidth();
@@ -60,6 +72,7 @@ public class iterative_PIV implements PlugInFilter {
 
         if (size != 2) {
             IJ.error("2 slices stack is required");
+            return;
         }
 
         if(arg.equals("Cross-correlation")){
@@ -133,6 +146,8 @@ public class iterative_PIV implements PlugInFilter {
                 PIV0=plot_.convert2DPivTo3D(PIVdata0, dim[0], dim[1]);
             }
 
+            xc = winS == sW;        // each pass on its own: equal sizes mean conventional cross-correlation
+
             /*The main PIV function*/
             PIVdata = doPIV(imp, winS, vecS, sW, PIV0);
             //sb = generatePIVToPrint(PIVdata);
@@ -141,8 +156,8 @@ public class iterative_PIV implements PlugInFilter {
             //logPIV(PIVdata);
             /*interpolate the invalid vector by median*/
             if(!pp){
-                PIVdata = replaceByMedian(PIVdata);
-                PIVdata = replaceByMedian2(PIVdata);
+                PIVdata = new PivFilter(nx, ny).replaceByMedian(PIVdata);
+                PIVdata = new PivFilter(nx, ny).replaceByMedian2(PIVdata);
             }
 
             /*plot the PIV*/
@@ -164,9 +179,9 @@ public class iterative_PIV implements PlugInFilter {
 
         /*Show the post processing dialog for the normalized median test or dynamic mean test*/
         if(!batch){
-            PIVdata1 = pivPostProcess(PIVdata);
-            //After post processing, close the original PIV plot, and redraw the processed PIV
             ImagePlus vPlot = WindowManager.getImage(title + sf);
+            PIVdata1 = pivPostProcess(PIVdata, vPlot);
+            //After post processing, close the original PIV plot, and redraw the processed PIV
             if (vPlot != null) {
                 vPlot.close();
             }
@@ -175,7 +190,7 @@ public class iterative_PIV implements PlugInFilter {
                 IJ.log(""+title+sf+":");
                 logPIV(PIVdata1);
             }
-        }else if (ppMethod != "None") {  //In batch mode and post-processing != None
+        }else if (!"None".equals(ppMethod) || PostProcess.inMacro()) {  //In batch mode and post-processing != None
             PIVdata1 = pivPostProcess_batch(PIVdata);
 	    sb = generatePIVToPrint(PIVdata1);
             write2File(dir, title + sf+"_"+ppMethod+"_disp.txt", sb.toString());
@@ -189,12 +204,8 @@ public class iterative_PIV implements PlugInFilter {
     }
 
 
-    private double[][] pivPostProcess(double[][] _PIV) {
-
-        double[][] _PIVa = new double[_PIV.length][_PIV[0].length];
-        for (int i = 0; i < _PIVa.length; i++) {
-            System.arraycopy(_PIV[i], 0, _PIVa[i], 0, _PIV[i].length);
-        }
+    /** Interactive (or from a macro, unless in batch mode): ask, show the effect in the plot of the last pass, save. */
+    private double[][] pivPostProcess(double[][] _PIV, ImagePlus vPlot) {
 
         if (db) {
             // show a waitForUser dialog, so that we can check the vector and the log value
@@ -202,78 +213,51 @@ public class iterative_PIV implements PlugInFilter {
             wd.show();
         }
 
-        boolean OK = false;
-        do {
-            //show the post-process dialog
-            if (!getParamsP()) {
-                dCanceled = true;
-                return _PIV;
-            }
-            ImagePlus vPlot = WindowManager.getImage(title + "_temp");
-            switch (action) {
-                case 0:
-                    _PIVa = normalizedMedianTest(_PIVa, noiseNMT1, thrNMT1);
-                    _PIVa = replaceByMedian(_PIVa);
-                    break;
-                case 1:
-                    _PIVa = dynamicMeanTest(_PIVa, c1DMT, c2DMT);
-                    _PIVa = replaceByMedian(_PIVa);
-                    break;
-                case 2:         //restore the original PIV
-                    for (int i = 0; i < _PIVa.length; i++) {
-                        System.arraycopy(_PIV[i], 0, _PIVa[i], 0, _PIV[i].length);
-                    }
-                    break;
-                case 3:         //accept this PIV
-                    //_PIVa = _PIV;
-                    OK = true;
-            }
-            if (vPlot != null) {
-                vPlot.close();
-            }
-            plotPIV(_PIVa, title + "_temp", false);
-            if (db) {
-                logPIV(_PIVa);
-            }
-
-        } while (!OK);
-
-        ImagePlus vPlot = WindowManager.getImage(title + "_temp");
-        if (vPlot != null) {
-            vPlot.close();
+        dCanceled = true;
+        PostProcess.Settings s = PostProcess.ask(_PIV, nx, ny, vPlot, max0, null);
+        if (s == null) {
+            return _PIV;
         }
+        double[][] _PIVa = PostProcess.apply(_PIV, nx, ny, s);
+        IJ.log("PIV post-processing: " + s);
+        IJ.log(PostProcess.summary(_PIV, _PIVa));
 
-        if (db) {
-            IJ.log("PIV post process:");
-            logPIV(_PIVa);
+        String options = Macro.getOptions();
+        if (options != null && Macro.getValue(options, "save", "").isEmpty()) {
+            IJ.log("PIV result not saved: the macro has no save=[path]");      // never stop a macro with a file dialog
+            return _PIVa;
         }
-        if (action == 3) {
-            StringBuffer sb = generatePIVToPrint(_PIVa);
-            write2File(dir, file, sb.toString());
+        SaveDialog sd = new SaveDialog("Save PIVdata", IJ.getDirectory("home"), "PIV_" + imp.getTitle(), ".txt");
+        if (sd.getDirectory() != null && sd.getFileName() != null) {
+            dir = sd.getDirectory();
+            file = sd.getFileName();
+            write2File(dir, file, generatePIVToPrint(_PIVa).toString());
+            dCanceled = false;
         }
-        dCanceled = false;
         return _PIVa;
-
     }
 
     private double[][] pivPostProcess_batch(double[][] _PIV) {
 
-	double[][] _PIVa = new double[_PIV.length][_PIV[0].length];
-        for (int i = 0; i < _PIVa.length; i++) {
-            System.arraycopy(_PIV[i], 0, _PIVa[i], 0, _PIV[i].length);
+        PostProcess.Settings s = new PostProcess.Settings();
+        if (PostProcess.inMacro()) {        // same keys as in the post-processing dialog
+            s = PostProcess.ask(_PIV, nx, ny, null, max0, null);
+            ppMethod = s.nmt && s.dmt ? "NMT_DMT" : s.nmt ? "NMT" : "DMT";
+        } else if ("NMT".equals(ppMethod)) {
+            s.nmt = true;
+            s.noise = noiseNMT1;
+            s.threshold = thrNMT1;
+        } else {
+            s.dmt = true;
+            s.c1 = c1DMT;
+            s.c2 = c2DMT;
         }
-
-	if(ppMethod=="NMT") {
-	    _PIVa = normalizedMedianTest(_PIVa, noiseNMT1, thrNMT1);
-	    _PIVa = replaceByMedian(_PIVa);
-	}else{
-	    _PIVa = dynamicMeanTest(_PIVa, c1DMT, c2DMT);
-	    _PIVa = replaceByMedian(_PIVa);
-	}
-
-	return _PIVa;
+        double[][] _PIVa = PostProcess.apply(_PIV, nx, ny, s);
+        IJ.log("PIV post-processing: " + s);
+        IJ.log(PostProcess.summary(_PIV, _PIVa));
+        return _PIVa;
     }
-	
+
     private void plotPIV(double[][] PIV, String title, boolean scaleGraph) {
 
         ImageProcessor ip = new ColorProcessor(width, height);
@@ -366,9 +350,9 @@ public class iterative_PIV implements PlugInFilter {
         gd.addCheckbox("Don't replace invalid vector by median?", false);
         //gd.addCheckbox("Find maximum correlation at edge?", false);
         gd.addCheckbox("batch mode?", false);
-	gd.addChoice("Postprocessing", (new String[]{"None", "NMT", "DMT"}), "None");
-	gd.addNumericField("Postprocessing parameter1", 0.2, 2);
-        gd.addNumericField("Postprocessing parameter1", 5, 2);
+	gd.addChoice("Postprocessing in batch mode", (new String[]{"None", "NMT", "DMT"}), "None");
+	gd.addNumericField("Postprocessing noise (NMT) or C1 (DMT)", 0.2, 2);
+        gd.addNumericField("Postprocessing threshold (NMT) or C2 (DMT)", 5, 2);
         if (dir.equals("")) {
             dir = "/";
         }
@@ -397,7 +381,7 @@ public class iterative_PIV implements PlugInFilter {
         ppMethod = gd.getNextChoice();
 	pp1 = (double) gd.getNextNumber();
 	pp2 = (double) gd.getNextNumber();
-	if (ppMethod=="NMT"){
+	if ("NMT".equals(ppMethod)){
 		noiseNMT1 = pp1;
 		thrNMT1 = pp2;
 	}else{
@@ -677,54 +661,16 @@ public class iterative_PIV implements PlugInFilter {
         return true;
     }
 
-    /*The dialog for PIV post-processing*/
-    private boolean getParamsP() {
-
-        String[] actions = {"Normalized median test and replace invalid by median", "Dynamic mean test and replace invalid by median", "Restore unprocessed PIV", "Accept this PIV and output"};
-
-        GenericDialog gd = new GenericDialog("PIV post-processing");
-        gd.addChoice("What to do?", actions, actions[action]);
-        gd.addMessage("-----------------------");
-        gd.addMessage("Normalized median test parameters:");
-        gd.addNumericField("noise for NMT", noiseNMT1, 2);
-        gd.addNumericField("Threshold for NMT", thrNMT1, 2);
-        gd.addMessage("-----------------------");
-        gd.addMessage("Dynamic mean test parameters:");
-        gd.addNumericField("C1 for DMT", c1DMT, 2);
-        gd.addNumericField("C2 for DMT", c2DMT, 2);
-        gd.addMessage("Dynamic threshold = C1+C2*(StdDev within the surrounding 3x3 vectors)");
-        gd.showDialog();
-
-        action = gd.getNextChoiceIndex();
-        noiseNMT1 = gd.getNextNumber();
-        thrNMT1 = gd.getNextNumber();
-        c1DMT = gd.getNextNumber();
-        c2DMT = gd.getNextNumber();
-
-        if (gd.wasCanceled()) {
-            return false;
-        }
-        if (action == 3) {
-            SaveDialog sd = new SaveDialog("Save PIVdata", IJ.getDirectory("home"), "PIV_" + imp.getTitle(), ".txt");
-            if (sd.getDirectory() == null || sd.getFileName() == null) {
-                return false;
-            }
-            dir = sd.getDirectory();
-            file = sd.getFileName();
-        }
-
-        return true;
-    }
-
     private boolean checkParams(){
 
-        //first check if we are doing NCC or CC
-        if(winS1 == sW1){
-            xc = true;
-        }else{
-            xc = false;
+        for (int p = 1; p <= nPass; p++) {
+            int s = p == 1 ? sW1 : p == 2 ? sW2 : sW3;
+            if (s > width || s > height) {
+                IJ.error("The search window of pass " + p + " (" + s + " pixels) is larger than the image");
+                return false;
+            }
         }
-        if(xc == true && !powerOf2Size(winS1)){
+        if(winS1 == sW1 && !powerOf2Size(winS1)){
                 IJ.error("PIV using conventional cross-correlation need the window size to be power of 2");
                 return false;
         }
@@ -741,7 +687,7 @@ public class iterative_PIV implements PlugInFilter {
                 IJ.error("Interrogation window of second pass should be smaller than that of first pass");
                 return false;
             }
-            if(xc == true && !powerOf2Size(winS2)){
+            if(winS2 == sW2 && !powerOf2Size(winS2)){
                 IJ.error("PIV using conventional cross-correlation need the window size to be power of 2");
                 return false;
             }
@@ -758,7 +704,7 @@ public class iterative_PIV implements PlugInFilter {
                 IJ.error("Interrogation window of third pass should be smaller than that of second pass");
                 return false;
             }
-            if(xc == true && !powerOf2Size(winS3)){
+            if(winS3 == sW3 && !powerOf2Size(winS3)){
                 IJ.error("PIV using conventional cross-correlation need the window size to be power of 2");
                 return false;
             }
@@ -877,6 +823,10 @@ public class iterative_PIV implements PlugInFilter {
                     refXStart = (width - border) - winS;
                 }
                 ref.setRoi(refXStart, refYStart, winS, winS);
+                if (xc) {       // at the image border the window could not move by the full pre-shift: use the real distance
+                    shiftX = xStart - refXStart;
+                    shiftY = yStart - refYStart;
+                }
 
                 /*check if we are matching features at the border*/
                 if (refYStart == 0 || refXStart == 0 || refYStart == height - winS || refXStart == width - winS) {
@@ -980,6 +930,8 @@ public class iterative_PIV implements PlugInFilter {
                             dxdyG[1] = -999;
                             dxdyG2[0] = -999;
                             dxdyG2[1] = -999;
+                            // no displacement, flagged as invalid (not the values of the previous window)
+                            dx1 = dy1 = mag1 = dx2 = dy2 = mag2 = 0;
                             c = 2;
                             p1 = 0;
                             p2 = 0;
@@ -1180,6 +1132,7 @@ public class iterative_PIV implements PlugInFilter {
                             vec[j * nx + i][9] = mag2;
                             vec[j * nx + i][10] = 0;                //no peak found, set correlation value to -1
                             vec[j * nx + i][11] = -1;
+                            vec[j * nx + i][15] = -1;               //flag it as invalid, to be replaced like in the later passes
                             invCount++;
                         }else if (Math.abs(dxdyG[0] - dxdy[0]) < rW / 2 && Math.abs(dxdyG[1] - dxdy[1]) < rH / 2) {
                             vec[j * nx + i][2] = dx1;				// valid displacement
@@ -1589,6 +1542,8 @@ public class iterative_PIV implements PlugInFilter {
                 coord[0] = x;
             }
 
+            a = 0;      // not the values of the x direction
+            c = 0;
             if (ip.getPixel(x, y - 1) != 0) {
                 a = Math.log(ip.getPixel(x , y - 1));
             }
@@ -1617,342 +1572,6 @@ public class iterative_PIV implements PlugInFilter {
         return (coord);
     }
 
-    /** Modified from the JPiv package (http://www.jpiv.vennemann-online.de/)
-     * Mark vectors as invalid using the normalized median test proposed by
-     * Jerry Westerweel and Fulvio Scarano (Experiments in Fluids (2005) 39: 1096-1100).
-     * The velocity data remains unchanged, but the value in the fifth column
-     * (generally the peak height) is set to -1.
-     * @param noiseLevel Noise Level of the velocity data in pixel units.
-     * @param threshold Data above this threshold will be discarted (the default is 2).
-     */
-    double[][] normalizedMedianTest(double[][] pivData, double noiseLevel, double threshold) {
-
-        double[] nb;
-        double normResidu;
-        int flag = 15;
-        // loop over data points
-        for (int i = 0; i < pivData.length; ++i) {
-            // loop over velocity components x and y
-            for (int c = 2; c < 4; c++) {
-                nb = getNeighbours(pivData, i, c, flag);
-                if (nb != null) {
-                    normResidu = Math.abs(pivData[i][c] - getMedian(nb))
-                            / (getMedian(getResidualsOfMedian(nb)) + noiseLevel);
-                    if (normResidu > threshold) {
-                        pivData[i][flag] = -1;
-                    }
-                } else {
-                    pivData[i][flag] = -1;
-                }
-            }
-        }
-
-        return pivData;
-    }
-
-    /**
-     * Implemented as described in "Raffel M. (2007). Particle image velocimetry: a practical guide. 2nd ed. Springer"
-     */
-    double[][] dynamicMeanTest(double[][] pivData, double c1, double c2) {
-
-        double[] nb;
-        double thr;
-        double meanNb, stdNb;
-        int flag = 15;
-        // loop over data points
-        for (int i = 0; i < pivData.length; ++i) {
-            // loop over velocity components x and y
-            for (int c = 2; c < 4; c++) {
-                nb = getNeighbours(pivData, i, c, flag);
-                if (nb != null) {
-                    meanNb = getMean(nb);
-                    stdNb = calcStd(nb, meanNb);
-                    thr = c1 + c2 * stdNb;
-                    if (Math.abs(pivData[i][c] - meanNb) > thr) {
-                        pivData[i][flag] = -1;
-                    }
-                } else {
-                    pivData[i][flag] = -1;
-                }
-            }
-        }
-
-        return pivData;
-    }
-
-    /** 
-     * Modified from the JPiv package (http://www.jpiv.vennemann-online.de/)
-     * Gets the neigbhouring values of a vector component.
-     * The values are returned in ascending index order.
-     * @param cnt The index of the center vector
-     * @param col The vector component to return
-     * @return An array of up to nine values from column <code>col</code>
-     * or <code>null</null> if no neighbours could be found.
-     */
-    double[] getNeighbours(double[][] pivData, int cnt, int col, int _pos) {
-        double[] nb = new double[9];
-        int i = cnt / nx;
-        int j = cnt - i * nx;
-        int numOfNb = 0;
-        int n = 0;
-        // first row neighbours
-        n = cnt - nx - 1;
-        if (i - 1 >= 0
-                && j - 1 >= 0
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt - nx;
-        if (i - 1 >= 0
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt - nx + 1;
-        if (i - 1 >= 0
-                && j + 1 < nx
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        // secont row neighbours
-        n = cnt - 1;
-        if (j - 1 >= 0
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        
-        n = cnt + 1;
-        if (j + 1 < nx
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        // third row neighbours
-        n = cnt + nx - 1;
-        if (i + 1 < ny
-                && j - 1 >= 0
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt + nx;
-        if (i + 1 < ny
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt + nx + 1;
-        if (i + 1 < ny
-                && j + 1 < nx
-                && (pivData[n][_pos] != -1 )) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        if (numOfNb > 0) {
-            double[] ret = new double[numOfNb];
-            System.arraycopy(nb, 0, ret, 0, numOfNb);
-            return (ret);
-        } else {
-            return (null);
-        }
-    }
-
-    /*Get the values having at least one valid neighbor */
-    double[] getNeighbours2(double[][] pivData, int cnt, int col, int _pos) {
-        double[] nb = new double[9];
-        int i = cnt / nx;
-        int j = cnt - i * nx;
-        int numOfNb = 0;
-        int n = 0;
-        // first row neighbours
-        n = cnt - nx - 1;
-        if (i - 1 >= 0
-                && j - 1 >= 0
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt - nx;
-        if (i - 1 >= 0
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt - nx + 1;
-        if (i - 1 >= 0
-                && j + 1 < nx
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        // secont row neighbours
-        n = cnt - 1;
-        if (j - 1 >= 0
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-
-        n = cnt + 1;
-        if (j + 1 < nx
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        // third row neighbours
-        n = cnt + nx - 1;
-        if (i + 1 < ny
-                && j - 1 >= 0
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt + nx;
-        if (i + 1 < ny
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        n = cnt + nx + 1;
-        if (i + 1 < ny
-                && j + 1 < nx
-                && (pivData[n][_pos] != -2)) {
-            numOfNb++;
-            nb[numOfNb - 1] = pivData[n][col];
-        }
-        if (numOfNb > 0) {
-            double[] ret = new double[numOfNb];
-            System.arraycopy(nb, 0, ret, 0, numOfNb);
-            return (ret);
-        } else {
-            return (null);
-        }
-    }
-
-    /** Copied from the JPiv package (http://www.jpiv.vennemann-online.de/)
-     * Gets the median of an array of double values.
-     * @param val The data
-     * @return The median value. If the number of data elements is even the
-     * artithmetic mean of the two median values is returned.
-     */
-    double getMedian(double[] val) {
-        Arrays.sort(val);
-        int mid = val.length / 2;
-        // uneven
-        if ((val.length % 2) > 0) {
-            return (val[mid]);
-        } // even
-        else {
-            return ((val[mid] + val[mid - 1]) / 2);
-        }
-    }
-
-    double getMean(double[] val) {
-        double sum = 0;
-        for (int i = 0; i < val.length; i++) {
-            sum += val[i];
-        }
-        return sum / val.length;
-    }
-
-    double calcStd(double[] val, double mean) {
-        double sum = 0;
-        for (int i = 0; i < val.length; i++) {
-            sum += (val[i] - mean) * (val[i] - mean);
-        }
-        return sum / val.length;
-    }
-
-    /** Copied from the JPiv package (http://www.jpiv.vennemann-online.de/)
-     * Gets the residuals r of the median x_m of an array of
-     * double values x_i ( r_i = |x_i - x_m| ).
-     * @param val The data x_i.
-     * @return The residuals r_i of the median value.
-     */
-    double[] getResidualsOfMedian(double[] val) {
-        double median = getMedian(val);
-        for (int i = 0; i < val.length; i++) {
-            val[i] = Math.abs(val[i] - median);
-        }
-        return val;
-    }
-
-    /** Modified from the JPiv package (http://www.jpiv.vennemann-online.de/)
-     *
-     * Replaces invalid vectors by the median of their surrounding vectors.
-     * A vector is considered to be invalid if its fifth column (peak height)
-     * is negative or null.
-     * @param all If all is set <code>true</code> every data-point is replaced by
-     * the median of a 3x3 array inclusive center point (median filtering).
-     * @param includeInvalid set <code>false</code> to exclude invalid vectors
-     * in the median calculation.
-     */
-    double[][] replaceByMedian(double[][] pivData) {
-
-        //int _p = 6;
-        int _flag = 15;
-        double[][] newPIV = new double[pivData.length][pivData[0].length];
-        // deep-copy of pivData
-        for (int i = 0; i < newPIV.length; i++) {
-            System.arraycopy(pivData[i], 0, newPIV[i], 0, pivData[i].length);
-        }
-        // median filtering
-        double[] nb;
-        for (int i = 0; i < newPIV.length; ++i) {
-            if (newPIV[i][_flag] == -1 ) {
-                for (int c= 2; c <= 3; c++) {
-                    nb = getNeighbours(pivData, i, c, _flag);
-                    if (nb != null) {
-                        newPIV[i][c] = getMedian(nb);
-                        newPIV[i][_flag] = 999;
-                    } else {
-                        newPIV[i][c] = 0.0d;
-                        newPIV[i][_flag] = -2;
-                    }
-                }
-                if(newPIV[i][_flag] != -2){
-                    newPIV[i][4] = Math.sqrt(newPIV[i][2]*newPIV[i][2]+newPIV[i][3]*newPIV[i][3]);
-                }
-            }
-        }
-
-        return newPIV;
-    }
-
-    double[][] replaceByMedian2(double[][] pivData) {
-
-        int _flag = 15;
-        double[][] newPIV = new double[pivData.length][pivData[0].length];
-        // deep-copy of pivData
-        for (int i = 0; i < newPIV.length; i++) {
-            System.arraycopy(pivData[i], 0, newPIV[i], 0, pivData[i].length);
-        }
-        // median filtering
-        double[] nb;
-        for (int i = 0; i < newPIV.length; ++i) {
-            if (newPIV[i][_flag] == -2) {
-                for (int c= 2; c <= 3; c++) {
-                    nb = getNeighbours2(pivData, i, c, _flag);
-                    if (nb != null) {
-                        newPIV[i][c] = getMedian(nb);
-                        newPIV[i][_flag] = 9999;
-                    } else {
-                        newPIV[i][c] = 0.0d;
-                        newPIV[i][_flag] = -22;
-                    }
-                }
-                if(newPIV[i][_flag] != -22){
-                    newPIV[i][4] = Math.sqrt(newPIV[i][2]*newPIV[i][2]+newPIV[i][3]*newPIV[i][3]);
-                }
-            }
-        }
-
-        return newPIV;
-    }
-
     /**
      *  compare vector 1 (x1,y1) with vector 0 (x0,y0), the length of the vector 0 is already given (L0)
      */
@@ -1977,7 +1596,7 @@ public class iterative_PIV implements PlugInFilter {
     /**
      * Generate PIV data as ready to print string
      */
-    private StringBuffer generatePIVToPrint(double[][] data) {
+    static StringBuffer generatePIVToPrint(double[][] data) {
         NumberFormat nf = NumberFormat.getInstance(Locale.US);
         if (nf instanceof DecimalFormat) {
             ((DecimalFormat) nf).applyPattern("###.##;-###.##");
@@ -2010,7 +1629,7 @@ public class iterative_PIV implements PlugInFilter {
      * @param info info the write to file
      * @see java.io.FileOutputStream#FileOutputStream(java.lang.String)
      */
-    public boolean write2File(String directory, String file_name, String info) {
+    public static boolean write2File(String directory, String file_name, String info) {
 
         PrintWriter print_writer = null;
 

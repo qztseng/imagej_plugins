@@ -50,7 +50,7 @@ public class importMovie
     if (!FFmpegCheck.available()) return;
     if (!showDialog()) return;
 
-    FrameGrabber fG = new FFmpegFrameGrabber(this.dir + this.file);
+    FFmpegFrameGrabber fG = new FFmpegFrameGrabber(this.dir + this.file);
 	BufferedImage bi;
 
     this.counter = 1;
@@ -65,16 +65,18 @@ public class importMovie
       this.nFrame = fG.getLengthInFrames();
       this.frameRate = fG.getFrameRate();
 
-      if (!sDialog2()) return;
+      if (!sDialog2()) {
+        fG.release();
+        return;
+      }
 
       ImageStack is = new ImageStack(this.width, this.height);
 
       while (this.counter <= this.endFrame) {
         this.counter += 1;
         try {
-          cFrame = fG.grab();
+          cFrame = fG.grabImage();          // not grab(): that also returns the sound, which counted as frames
           if (cFrame == null) {
-            IJ.log("counter:" + this.counter);
             break;
           }
           if (this.counter > this.startFrame)
@@ -97,7 +99,13 @@ public class importMovie
         }
         catch (Exception e)
         {
+          IJ.log("Movie import: frame " + (this.counter - 1) + " could not be read (" + e + ")");
         }
+      }
+      if (is.getSize() == 0) {
+        fG.release();
+        IJ.error("Import Movie", "No frame could be read in this range.");
+        return;
       }
       ImagePlus imp = new ImagePlus(this.title, is);
       imp.show();
@@ -135,7 +143,8 @@ public class importMovie
 
     this.dir = od.getDirectory();
     this.file = od.getFileName();
-    this.title = this.file.substring(0, this.file.indexOf(".", 0));
+    int dot = this.file.indexOf(".", 1);
+    this.title = dot > 0 ? this.file.substring(0, dot) : this.file;
 
     return true;
   }
@@ -149,6 +158,7 @@ public class importMovie
 
     gd.addCheckbox("Convert RGB to 8bit grayscale?", false);
     gd.showDialog();
+    if (gd.wasCanceled()) return false;
 
     this.startFrame = ((int)gd.getNextNumber());
     this.endFrame = ((int)gd.getNextNumber());

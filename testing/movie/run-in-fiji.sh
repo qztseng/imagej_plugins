@@ -5,7 +5,7 @@ W=${WORK:-$here/work}; mkdir -p "$W/c"; J="${JAVA_HOME:+$JAVA_HOME/bin/}"; n() {
 "${J}javac" -nowarn -source 8 -target 8 -d "$(n "$W/c")" -cp "$(n "$(ls "$src"/jars/ij-1.*.jar | head -1)")" "$(n "$here/Movie_Test.java")" 2>/dev/null
 echo 'Plugins, "Movie Test", Movie_Test' > "$W/c/plugins.config"; "${J}jar" cf "$(n "$W/Movie_Test.jar")" -C "$(n "$W/c")" .
 echo 'run("Movie Test", "out=["+getArgument()+"]");' > "$W/movie.ijm"
-rm -rf "$W/fiji"; cp -R "$src" "$W/fiji"; cp "$jar" "$W/Movie_Test.jar" "$W/fiji/plugins/"; rm -f "$out/movie.txt"
+rm -rf "$W/fiji"; cp -R "$src" "$W/fiji"; cp "$jar" "$W/Movie_Test.jar" "$W/fiji/plugins/"; rm -f "$out/movie.txt"; cp "$here/movie_with_sound" "$out/"
 lim() { if command -v timeout >/dev/null; then timeout -k 5 "$@"; else perl -e 'alarm shift; exec @ARGV' "$@"; fi; }
 X=; [ "$(uname -s)" = Linux ] && X="xvfb-run -a"
 (cd "$W/fiji" && lim 180 $X ./fiji -macro "$(n "$W/movie.ijm")" "$(n "$out")" > "$out/fiji.log" 2>&1)

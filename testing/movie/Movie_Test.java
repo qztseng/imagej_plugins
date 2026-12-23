@@ -34,6 +34,11 @@ public class Movie_Test implements PlugIn {
             ImagePlus shown = scene(true); shown.show();   // this mode steps through the slices of the image window
             all++; if (trip(d, "low_memory", "avi", shown, rgb, "container=.avi using=MPEG4 video=excellent use", imp, "", 1, N)) ok++;
             shown.changes = false; shown.close();
+            ImagePlus dim = scene(false); dim.setDisplayRange(0, 200); dim.setOverlay(new Overlay(green())); dim.show();
+            ImagePlus dimRgb = scene(false); dimRgb.setDisplayRange(0, 200); new StackConverter(dimRgb).convertToRGB();
+            for (int i = 1; i <= N; i++) { ImageProcessor ip = dimRgb.getStack().getProcessor(i); ip.setColor(Color.green); ip.fill(green()); }
+            all++; if (trip(d, "low_memory_overlay_range", "avi", dim, dimRgb, "container=.avi using=MPEG4 video=excellent use", imp, "", 1, N)) ok++;
+            dim.changes = false; dim.close();
             all++; if (trip(d, "custom_bitrate", "mp4", rgb, rgb, "container=.mp4 using=MPEG4 video=custom custom=4000", imp, "", 1, N)) ok++;
             all++; if (trip(d, "range_11_to_30", "avi", rgb, rgb, "container=.avi using=MPEG4 video=excellent", imp, "starting=11 endnig=30", 11, 30)) ok++;
             ImagePlus gray = scene(false); gray.setDisplayRange(0, 200);
@@ -45,6 +50,16 @@ public class Movie_Test implements PlugIn {
             ImagePlus ov = scene(true); Roi box = new Roi(20, 10, 40, 30); box.setFillColor(Color.green); ov.setOverlay(new Overlay(box));
             ImagePlus flat = scene(true); for (int i = 1; i <= N; i++) { ImageProcessor ip = flat.getStack().getProcessor(i); ip.setColor(Color.green); ip.fill(box); }
             all++; if (trip(d, "overlay", "avi", ov, flat, "container=.avi using=MPEG4 video=excellent", imp, "", 1, N)) ok++;
+            // 40 pictures and a sound track; the file name has no extension
+            File sound = new File(d, "movie_with_sound");
+            if (sound.exists()) {
+                all++;
+                IJ.run(imp, "import=[" + sound.getPath().replace('\\', '/') + "] starting=11 endnig=30");
+                ImagePlus m = WindowManager.getImage("movie_with_sound");
+                int got = m == null ? 0 : m.getStackSize();
+                say("movie_with_sound: " + got + " frames, 20 expected"); if (got == 20) ok++;
+                if (m != null) { m.changes = false; m.close(); }
+            }
             say("MOVIE " + ok + " of " + all + " correct");
             rc = ok == all ? 0 : 2;
         } catch (Throwable t) { StringWriter s = new StringWriter(); t.printStackTrace(new PrintWriter(s)); say("FAILED " + s); }
@@ -52,6 +67,7 @@ public class Movie_Test implements PlugIn {
         Runtime.getRuntime().halt(rc);
     }
 
+    static Roi green() { Roi r = new Roi(20, 10, 40, 30); r.setFillColor(Color.green); return r; }
     static void say(String s) { System.out.println(s); if (log != null) log.println(s); }
 
     static ImagePlus scene(boolean colour) {
