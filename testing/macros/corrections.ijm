@@ -145,19 +145,20 @@ if (wanted("piv")) {
 }
 if (wanted("contrast")) {
 	// changing Brightness/Contrast must not change any result; clicking Apply changes the pixels, and then it does
+	// (no image called "t": ImageJ may take it for a macro variable, because the label "title" starts with it)
 	texture(600, 512); setMinAndMax(0.3, 0.7); run("8-bit"); rename("big");
 	lo = newArray(0, 90, 90); hi = newArray(255, 140, 140);
 	sum = newArray(3); score = newArray(3); al = newArray(3); f = newArray(3);
 	for (k = 0; k < 3; k++) {		// 0: as it is, 1: contrast changed, 2: changed and applied
-		piece("t", 100, 100, 200, 160); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT");
-		run("Duplicate...", "title=t2"); sel("t2"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
-		run("adaptiveThr ", "using=Mean from=15 then=0"); getHistogram(v, h, 256); sum[k] = h[255]; close("t2");
-		sel("t"); run("Duplicate...", "title=t3"); sel("t3"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		piece("source", 100, 100, 200, 160); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT");
+		run("Duplicate...", "title=thresholded"); sel("thresholded"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		run("adaptiveThr ", "using=Mean from=15 then=0"); getHistogram(v, h, 256); sum[k] = h[255]; close("thresholded");
+		sel("source"); run("Duplicate...", "title=search"); sel("search"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
 		makeRectangle(47, 61, 30, 24); run("Duplicate...", "title=tpl"); sel("tpl"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
-		sel("t3"); run("Select None");
-		run("cvMatch_Template...", "image=t3 method=[Normalized correlation coefficient] template=tpl show output tolerence=0.1 threshold=0");
+		sel("search"); run("Select None");
+		run("cvMatch_Template...", "image=search method=[Normalized correlation coefficient] template=tpl show output tolerence=0.1 threshold=0");
 		sel("Match result"); getStatistics(area, score[k]);
-		close("Match result"); close("tpl"); close("t3"); close("t");
+		close("Match result"); close("tpl"); close("search"); close("source");
 		for (j = 0; j < 2; j++) { piece("q" + j, 60 - 7 * j, 0, 512, 512); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT"); }
 		run("Images to Stack", "name=qs title=q use"); sel("qs"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax(); run("Clear Results");
 		run("iterative PIV(Basic)...", "piv1=128 sw1=256 piv2=64 sw2=128 piv3=0 sw3=0 correlation=0.6 save=[" + out + "c" + k + ".txt]");
