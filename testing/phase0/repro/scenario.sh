@@ -23,6 +23,8 @@ command -v cygpath >/dev/null && { out=$(cygpath -m "$R"); mac=$(cygpath -m "$ma
 cache="$work/$label/javacpp-cache"; command -v cygpath >/dev/null && cache=$(cygpath -m "$cache")
 export JAVA_TOOL_OPTIONS="-Dorg.bytedeco.javacpp.cachedir=$cache"
 X=; [ "$(uname -s)" = Linux ] && X="xvfb-run -a"
+# No report after 70 s: ask the JVM for a thread dump (macOS and Linux) so the log shows where it hangs
+( sleep 70; [ -s "$R" ] || pkill -QUIT -f "$F/.*fiji-(linux|macos)-" ) >/dev/null 2>&1 &
 lim 100 $X "$F/fiji" -macro "$mac" "$test|$out" >>"$O" 2>&1; rc=$?
-{ echo "######## $label (launcher exit $rc)"; cat "$R.head"; if [ -s "$R" ]; then cat "$R"; else echo "FIJI DID NOT START / NO REPORT. Output:"; grep -v '^\.*$' "$O" | tail -15; fi; } > "$R.tmp"
+{ echo "######## $label (launcher exit $rc)"; cat "$R.head"; if [ -s "$R" ]; then cat "$R"; else echo "FIJI DID NOT START / NO REPORT. Output:"; grep -v '^\.*$' "$O" | grep -vE 'Downloading| done$' | tail -${TAIL:-400}; fi; } > "$R.tmp"
 mv "$R.tmp" "$R"; rm -f "$R.head"; cat "$R"; [ -n "$KEEP" ] || rm -rf "$F"; exit 0

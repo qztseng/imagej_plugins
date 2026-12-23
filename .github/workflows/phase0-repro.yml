@@ -47,7 +47,7 @@ jobs:
       - name: Prepare
         run: |
           [ "$RUNNER_OS" = Linux ] && sudo apt-get -qq update && sudo apt-get -qq install -y xvfb >/dev/null
-          mkdir pristine && unzip -q fiji.zip -d pristine
+          mkdir pristine; if [ "$RUNNER_OS" = Windows ]; then 7z x -bso0 -bsp0 -opristine fiji.zip; else unzip -q fiji.zip -d pristine; fi
           src=$(ls -d "$PWD"/pristine/Fiji*); echo "SRC=$src" >> "$GITHUB_ENV"; ls "$src"
           testing/phase0/repro/build-probe.sh "$(ls "$src"/jars/ij-1*.jar)"
       - name: Run scenarios
@@ -70,8 +70,8 @@ jobs:
             run adapt-manual-no-natives adapt loose:current/adaptiveThr_.class jar:current/libs_javacv1.4.4_opencv4.0.1/opencv.jar jar:current/libs_javacv1.4.4_opencv4.0.1/javacv.jar
           fi
           wait
-          cat work/reports/*.txt | tee -a report.txt | cut -c1-300
-          { echo '```'; cut -c1-300 report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat work/reports/*.txt > report.txt; cut -c1-300 report.txt
+          { echo '```'; cut -c1-300 report.txt | head -c 900000; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "report-${{ matrix.name }}", path: work/reports}
