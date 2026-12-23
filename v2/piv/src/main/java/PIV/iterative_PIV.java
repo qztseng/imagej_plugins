@@ -930,6 +930,8 @@ public class iterative_PIV implements PlugInFilter {
                                 dxdyG2 = dxdyG;
                                 dx1 = dxdyG[0] - xOri;
                                 dy1 = dxdyG[1] - yOri;
+                            // no displacement, flagged as invalid (not the values of the previous window)
+                            dx1 = dy1 = mag1 = dx2 = dy2 = mag2 = 0;
                                
                                	if (xc){
                                		dx1 += shiftX;
@@ -1130,6 +1132,7 @@ public class iterative_PIV implements PlugInFilter {
                             vec[j * nx + i][10] = 0;
                             vec[j * nx + i][11] = result.getf(dxdy[2], dxdy[3]);
                         } else {
+                            vec[j * nx + i][15] = -1;               //flag it as invalid, to be replaced like in the later passes
                             vec[j * nx + i][2] = dx1;				// valid displacement
                             vec[j * nx + i][3] = dy1;
                             vec[j * nx + i][4] = mag1;
@@ -1539,6 +1542,8 @@ public class iterative_PIV implements PlugInFilter {
             }
 
 //            coord[0] = x
+            a = 0;      // not the values of the x direction
+            c = 0;
 //                    + (Math.log(ip.getPixel(x - 1, y))
 //                    - Math.log(ip.getPixel(x + 1, y)))
 //                    / (2 * Math.log(ip.getPixel(x - 1, y))

@@ -73,6 +73,10 @@
 - **PIV, cross-correlation, near the image border:** where the window could not move as far as the previous pass asked,
   the difference was added to the result. In a test with a shift of 40 pixels, border vectors were wrong by 24.
 
+- **PIV, windows without a correlation peak:** they got the displacement of the previous window. Now they are 0 and
+  flagged as invalid, so the median of the neighbours replaces them, also after the first pass.
+- **PIV, sub-pixel fit:** next to a correlation value of exactly 0, the vertical fit used horizontal values.
+
 ### Kept from version 1
 - A window whose contrast is tiny compared with its brightness counts as flat and scores 0 in method 5. In
   16-bit images this can affect real, faint structures.
