@@ -149,7 +149,7 @@ public class FTTC_ implements PlugIn {
         for (int j = 0; j < Ky.length; j++) {
             for (int i = 0; i < Kx.length; i++) {
                 double k = Math.sqrt(Kx[i] * Kx[i] + Ky[j] * Ky[j]);
-                if (i == (float)nCol / 2 + 1 || j == (float)nRow / 2 + 1) {
+                if ((nCol % 2 == 0 && i == nCol / 2) || (nRow % 2 == 0 && j == nRow / 2)) {
                     // at the nyquist frequency, set the off-diagonal element to zero, see Butler et al. Am J Physil Cell Physiol 2001
                     G.set(0, 1, 0);
                     G.set(1, 0, 0);
