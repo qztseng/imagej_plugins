@@ -3,6 +3,14 @@ a = split(getArgument() + "| ", "|"); out = a[1]; part = String.trim(a[2]); fail
 function check(name, ok) {
 	if (ok) File.append("ok      " + name, report); else { File.append("FAILED  " + name, report); fails++; } }
 function wanted(p) { if (part == "" || part == p) return true; return false; }
+function sel(title) {		// The system may bring another window to the front a moment after one was closed or opened, and
+	// the next command would get the wrong image. So select until it stays, and report instead of waiting at an error message.
+	for (i_ = 0; i_ < 100; i_++) {
+		if (isOpen(title)) { selectWindow(title); wait(50); if (nImages > 0) if (getTitle() == title) return; }
+		wait(50); }
+	l_ = ""; for (i_ = 1; i_ <= nImages; i_++) { selectImage(i_); l_ += " [" + getTitle() + "]"; }
+	File.append("FAILED  no window \"" + title + "\"; open images:" + l_, report); File.append("DONE, stopped", report);
+	run("Quit"); wait(5000); exit(); }
 function near(x, y, d) { if (abs(x - y) <= d) return true; return false; }
 
 if (wanted("focus")) {
@@ -35,13 +43,13 @@ if (wanted("threshold")) {
 		for (s = 1; s <= 3; s++) { setSlice(s); run("Macro...", "code=[v=x+" + 20 * s + "*(((floor(x/5)+floor(y/5))%2))+" + s + "] slice"); }
 		run("Duplicate...", "title=single duplicate");
 		sum = newArray(3);
-		for (s = 1; s <= 3; s++) { selectWindow("single"); setSlice(s); run("Duplicate...", "title=one"); run("adaptiveThr ", "using=Mean from=15 then=0"); getStatistics(n, sum[s - 1]); close("one"); }
-		selectWindow("t"); setSlice(1); run("adaptiveThr ", "using=Mean from=15 then=0" + extra + " stack");
-		if (o == 1) selectWindow("Mask");
+		for (s = 1; s <= 3; s++) { sel("single"); setSlice(s); run("Duplicate...", "title=one"); sel("one"); run("adaptiveThr ", "using=Mean from=15 then=0"); getStatistics(n, sum[s - 1]); close("one"); }
+		sel("t"); setSlice(1); run("adaptiveThr ", "using=Mean from=15 then=0" + extra + " stack");
+		if (o == 1) sel("Mask");
 		ok = nSlices == 3;
 		if (ok) for (s = 1; s <= 3; s++) { setSlice(s); getStatistics(n, m, lo, hi); if (m != sum[s - 1] || lo != 0 || hi != 255) ok = false; }
 		check("threshold: all slices" + extra, ok);
-		if (o == 1) { selectWindow("t"); setSlice(1); getStatistics(n, m, lo, hi); ok = false; if (hi < 255) ok = true; check("threshold: input unchanged with a mask", ok); }
+		if (o == 1) { sel("t"); setSlice(1); getStatistics(n, m, lo, hi); ok = false; if (hi < 255) ok = true; check("threshold: input unchanged with a mask", ok); }
 		close("*");
 	}
 	newImage("t", "8-bit ramp", 80, 60, 2); setSlice(1); run("adaptiveThr ", "using=Mean from=15 then=0");
@@ -53,7 +61,7 @@ function texture(w, h) {		// smooth random pattern, the same every time
 	newImage("big", "32-bit black", w, h, 1); random("seed", 5);
 	for (y = 0; y < h; y++) for (x = 0; x < w; x++) setPixel(x, y, random);
 	run("Gaussian Blur...", "sigma=2"); run("Enhance Contrast...", "saturated=0"); }
-function piece(name, x, y, w, h) { selectWindow("big"); makeRectangle(x, y, w, h); run("Duplicate...", "title=" + name); }
+function piece(name, x, y, w, h) { sel("big"); makeRectangle(x, y, w, h); run("Duplicate...", "title=" + name); sel(name); }
 function column(file, c) {		// one column of a text file
 	l = split(File.openAsString(file), "\n"); r = newArray(l.length);
 	for (i = 0; i < l.length; i++) { t = split(l[i], " "); r[i] = parseFloat(t[c]); }
@@ -65,25 +73,25 @@ if (wanted("align")) {
 	for (b = 0; b < 2; b++) {
 		piece("s1", 20, 20, 200, 200); piece("s2", 13, 25, 200, 200); piece("s3", 24, 18, 200, 200);		// moved by 7,-5 and -4,2
 		bits = "8-bit"; if (b == 1) bits = "16-bit";
-		for (i = 1; i <= 3; i++) { selectWindow("s" + i); setMinAndMax(0.3, 0.7); run(bits); }
-		run("Images to Stack", "name=st title=s use"); selectWindow("st");
+		for (i = 1; i <= 3; i++) { sel("s" + i); setMinAndMax(0.3, 0.7); run(bits); }
+		run("Images to Stack", "name=st title=s use"); sel("st");
 		for (m = 0; m < 6; m++) if (m != 2) {		// plain cross-correlation prefers bright areas, not the best match
-			run("Duplicate...", "title=c duplicate"); run("Clear Results");
+			run("Duplicate...", "title=c duplicate"); sel("c"); run("Clear Results");
 			run("Align slices in stack...", "method=" + m + " windowsizex=70 windowsizey=60 x0=60 y0=65 sWindow=20 subPixel=false itpMethod=0 ref.slice=1 show=true");
 			ok = false; if (nResults == 2) if (getResult("dX", 0) == -7 && getResult("dY", 0) == 5 && getResult("dX", 1) == 4 && getResult("dY", 1) == -2) ok = true;
-			check("align " + bits + ", method " + m, ok); close("c"); selectWindow("st");
+			check("align " + bits + ", method " + m, ok); close("c"); sel("st");
 		}
 		close("st");
 	}
 	piece("s1", 20, 20, 200, 200); setMinAndMax(0.3, 0.7); run("16-bit"); run("Duplicate...", "title=s2"); run("Translate...", "x=0.5 y=0 interpolation=Bicubic");
-	run("Images to Stack", "name=st title=s use");
+	run("Images to Stack", "name=st title=s use"); sel("st");
 	for (k = 0; k < 2; k++) {
-		selectWindow("st"); run("Duplicate...", "title=c duplicate"); run("Clear Results"); setSlice(2); v = getPixel(100, 100);
+		sel("st"); run("Duplicate...", "title=c duplicate"); sel("c"); run("Clear Results"); setSlice(2); v = getPixel(100, 100);
 		run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=true itpmethod=" + k + " ref.slice=1 show=true");
-		setSlice(2); ok = false; if (near(getResult("dX", 0), -0.5, 0.06) && getPixel(100, 100) != v) ok = true;
+		sel("c"); setSlice(2); ok = false; if (near(getResult("dX", 0), -0.5, 0.06) && getPixel(100, 100) != v) ok = true;
 		check("align: half a pixel, interpolation " + k, ok); close("c");
 	}
-	selectWindow("st"); run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=false itpmethod=0 ref.slice=1 show=false");
+	sel("st"); run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=false itpmethod=0 ref.slice=1 show=false");
 	check("align: show=false", true);
 	close("*"); run("Clear Results");
 }
@@ -124,7 +132,7 @@ if (wanted("piv")) {
 	opt = newArray("piv1=128 piv2=64 piv3=0", "piv1=64 sw1=128 vs1=32 piv2=32 sw2=32 vs2=16 piv3=0 sw3=0 vs3=0 correlation=0.6");
 	what = newArray("shift larger than the border", "template matching, then cross-correlation");
 	for (k = 0; k < 2; k++) {
-		piece("p1", 60, 0, 512, 512); piece("p2", 60 - shift[k], 0, 512, 512); run("Images to Stack", "name=st title=p use");
+		piece("p1", 60, 0, 512, 512); piece("p2", 60 - shift[k], 0, 512, 512); run("Images to Stack", "name=st title=p use"); sel("st");
 		run("Clear Results"); setResult("mine", 0, 7);
 		run("iterative PIV(" + cmd[k] + ")...", opt[k] + " save=[" + out + "p" + k + ".txt]");
 		w = worst(column(out + "p" + k + ".txt", 2), shift[k]); ok = false; if (w < 1) ok = true;
@@ -142,18 +150,18 @@ if (wanted("contrast")) {
 	sum = newArray(3); score = newArray(3); al = newArray(3); f = newArray(3);
 	for (k = 0; k < 3; k++) {		// 0: as it is, 1: contrast changed, 2: changed and applied
 		piece("t", 100, 100, 200, 160); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT");
-		run("Duplicate...", "title=t2"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		run("Duplicate...", "title=t2"); sel("t2"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
 		run("adaptiveThr ", "using=Mean from=15 then=0"); getHistogram(v, h, 256); sum[k] = h[255]; close("t2");
-		selectWindow("t"); run("Duplicate...", "title=t3"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
-		makeRectangle(47, 61, 30, 24); run("Duplicate...", "title=tpl"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
-		selectWindow("t3"); run("Select None");
+		sel("t"); run("Duplicate...", "title=t3"); sel("t3"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		makeRectangle(47, 61, 30, 24); run("Duplicate...", "title=tpl"); sel("tpl"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax();
+		sel("t3"); run("Select None");
 		run("cvMatch_Template...", "image=t3 method=[Normalized correlation coefficient] template=tpl show output tolerence=0.1 threshold=0");
-		selectWindow("Match result"); getStatistics(area, score[k]);
+		sel("Match result"); getStatistics(area, score[k]);
 		close("Match result"); close("tpl"); close("t3"); close("t");
 		for (j = 0; j < 2; j++) { piece("q" + j, 60 - 7 * j, 0, 512, 512); setMinAndMax(lo[k], hi[k]); if (k == 2) run("Apply LUT"); }
-		run("Images to Stack", "name=qs title=q use"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax(); run("Clear Results");
+		run("Images to Stack", "name=qs title=q use"); sel("qs"); setMinAndMax(lo[k], hi[k]); if (k == 2) resetMinAndMax(); run("Clear Results");
 		run("iterative PIV(Basic)...", "piv1=128 sw1=256 piv2=64 sw2=128 piv3=0 sw3=0 correlation=0.6 save=[" + out + "c" + k + ".txt]");
-		f[k] = File.openAsString(out + "c" + k + ".txt"); close("Scale*"); close("qs_*"); selectWindow("qs"); run("Clear Results");
+		f[k] = File.openAsString(out + "c" + k + ".txt"); close("Scale*"); close("qs_*"); sel("qs"); run("Clear Results");
 		run("Align slices in stack...", "method=5 windowsizex=70 windowsizey=60 x0=60 y0=65 swindow=20 subpixel=true itpmethod=0 ref.slice=1 show=true");
 		al[k] = getResult("dX", 0); close("qs"); run("Clear Results");
 	}
