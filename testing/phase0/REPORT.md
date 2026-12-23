@@ -35,8 +35,8 @@ release notes and the web pages must tell them which file to delete.
 |---|---|
 | R6 loose `.class` | **Reproduced** on Linux, Windows, Intel Mac and Apple Silicon with Java 21: `Plugin or class not found: "Find_focused_slices" (java.lang.ClassNotFoundException...)`. Works on Java 8. The same class packed in a jar works on Java 21 (tested on Linux). |
 | R1, R2 Apple Silicon | **R1 reproduced** on a macos-15 arm64 runner, native Fiji, Java 21, using the live site: `UnsatisfiedLinkError: no jniopencv_core in java.library.path: .../lib/macos-arm64`. R2 is the same cause, but adaptive threshold stops earlier there, on the loose-class error. |
-| R3 | **Cause identified** from the trace: Loader lines 941 and 1225 fit only JavaCPP 1.4.2, which the IJ-OpenCV site ships. The failure itself was **not reproduced**: the same mix works on Windows Server 2022. The report also says "Can't find dependent libraries", which points to Windows DLLs missing on that PC (unproven). |
-| R7 | **Cause identified**: Loader lines 1282 and 1825 fit only JavaCPP 1.5.8, the version Fiji 2.14.0 (the one in the report) is built with. Alone it is harmless: with a complete hand-copied set, Align slices works on Windows with 1.5.8. The missing piece was therefore probably the native jar (unproven). |
+| R3 | **Loaded version identified** from the trace: Loader lines 941 and 1225 fit only JavaCPP 1.4.2, which the IJ-OpenCV site ships. The failure itself was **not reproduced**: the same mix works on Windows Server 2022. The report also says "Can't find dependent libraries", which points to Windows DLLs missing on that PC (unproven). |
+| R7 | **Loaded version identified**: Loader lines 1282 and 1825 fit only JavaCPP 1.5.8, the version Fiji 2.14.0 (the one in the report) is built with. Alone it is harmless: with a complete hand-copied set, Align slices works on Windows with 1.5.8. The missing piece was therefore probably the native jar (unproven). |
 | R4, R7, R8 "Could not initialize class" | **Message reproduced** (Java 8, Linux and Windows). It is only the second error: the first attempt fails with `no jniopencv_core`, every later attempt says `Could not initialize class`. Triggered by Fiji's own JavaCPP plus the plugin's `opencv.jar` without its native jar. |
 | R5 | **Likely explained**: after moving to a Java 21 Fiji, adaptive threshold cannot load on macOS (loose class), and Fiji does not start on Windows and Linux. The report has no trace, so this is not proven. |
 
@@ -69,7 +69,7 @@ first.
 ## 3. Golden outputs
 
 In `testing/golden/reference/`: 6 matching methods at 8/16/32 bit on textured, noisy, repetitive, flat,
-low-contrast and real images; the window sizes PIV uses; 116 adaptive-threshold settings plus ROI, display
+low-contrast and real images; the window sizes PIV uses; 112 adaptive-threshold settings plus ROI, display
 range and mask output; 74 Align slices runs; 10 PIV runs; 6 FTTC runs; Find focused slices. `record.sh`
 records them, `compare.py` compares two recordings.
 
