@@ -146,6 +146,10 @@ run("Movie(ffmpeg)...", "import=[/data/movie.mov] starting=1 endnig=20 convert")
 `endnig` is spelled like that in the dialog, and is kept so that old macros work. `convert` makes 8-bit grey images.
 For a chosen bit rate use `video=custom custom=2000` (kb/s).
 
+The import loads all chosen frames into memory. For very large movies, or to write H.265, see the separate plugin
+[FFmpeg Video Import/Export](https://imagej.net/plugins/ffmpeg-video-import-export), which can open a movie as a virtual
+stack. It does not draw overlays into the movie (version 0.6.4), and its installer replaces Fiji's FFmpeg file.
+
 ## Problems?
 - **"NoClassDefFoundError", "UnsatisfiedLinkError" or "NoSuchMethodError":** files of version 1 are probably still
   installed. Follow step 1 of [Install](README.md#install).
