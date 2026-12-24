@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: >-
+  If these plugins helped your research, please cite Tseng, Q. et al. Spatial
+  organization of the extracellular matrix regulates cell–cell junction
+  positioning. PNAS 109, 1506–1511 (2012). doi:10.1073/pnas.1106377109
+type: software
+title: ImageJ plugins by Qingzong Tseng
+authors:
+  - family-names: Tseng
+    given-names: Qingzong
+license: GPL-3.0
+doi: 10.5281/zenodo.25593512
+repository-code: https://github.com/qztseng/imagej_plugins
+url: https://sites.google.com/site/qingzongtseng/
